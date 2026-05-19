@@ -1,0 +1,71 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    permissions:
+      contents: write   # required to upload release assets
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify VERSION matches tag
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $code = Get-Content version.py | Select-String 'VERSION\s*=' | ForEach-Object { ($_ -split '"')[1] }
+          if ($tag -ne $code) {
+            Write-Error "Tag $tag does not match VERSION in code ($code). Update version.py before tagging."
+            exit 1
+          }
+          Write-Host "Tag and VERSION both: $tag"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Write .env from secrets
+        shell: pwsh
+        run: |
+          @"
+          MONGO_URI=${{ secrets.MONGO_URI }}
+          DB_NAME=${{ secrets.DB_NAME }}
+          SECRET_KEY=${{ secrets.SECRET_KEY }}
+
+          R2_ACCOUNT_ID=${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY=${{ secrets.R2_ACCESS_KEY }}
+          R2_SECRET_KEY=${{ secrets.R2_SECRET_KEY }}
+          R2_BUCKET=${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL=${{ secrets.R2_PUBLIC_URL }}
+          "@ | Out-File -FilePath .env -Encoding ascii
+
+      - name: Build BidaManager.exe
+        run: pyinstaller --clean --noconfirm BidaManager.spec
+
+      - name: Verify exe was produced
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/BidaManager.exe)) { Write-Error "Build failed — exe missing"; exit 1 }
+          $size = (Get-Item dist/BidaManager.exe).Length / 1MB
+          Write-Host ("Built BidaManager.exe — {0:N1} MB" -f $size)
+
+      - name: Create GitHub Release & upload exe
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BidaManager ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/BidaManager.exe

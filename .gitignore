@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# PyInstaller
+build/
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local data dumps
+scripts/*.txt
+scripts/*.log
+
+# NEVER commit .env — it contains DB credentials.
+# GitHub Actions writes a fresh .env from repo Secrets at build time
+# (see .github/workflows/release.yml).
+.env

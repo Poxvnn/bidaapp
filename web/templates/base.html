@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Bida Manager{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/glass.css') }}">
+  <script>
+    // Apply saved theme + sidebar state before render to avoid flash
+    (function() {
+      const t = localStorage.getItem('theme') || 'light';
+      document.documentElement.setAttribute('data-theme', t);
+      const sb = localStorage.getItem('sidebar') || 'expanded';
+      document.documentElement.setAttribute('data-sidebar', sb);
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='js/turbo.min.js') }}" defer></script>
+  <meta name="turbo-prefetch" content="true">
+  <!-- Disable page snapshot cache so each visit re-executes page scripts.
+       Without this, returning to a cached page skips <script> tags and
+       dashboard.js/etc. fail to re-init their pageReady() handlers. -->
+  <meta name="turbo-cache-control" content="no-cache">
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header" id="app-header" data-turbo-permanent>
+  <div class="header-logo">
+    <div class="header-logo-icon" style="background:none;border-radius:0;overflow:visible;box-shadow:none;">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo" style="width:36px;height:36px;object-fit:contain;border-radius:6px;">
+    </div>
+    <span class="header-shop-name">{{ cfg_shop_name }}</span>
+  </div>
+  <div class="header-right">
+    <button class="theme-toggle" onclick="toggleTheme()" title="Đổi giao diện sáng/tối">
+      <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <svg class="icon-sun"  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+
+    {% if current_user %}
+    <div class="user-card-wrap" id="user-card-wrap">
+      <button type="button" class="user-card" id="user-card" onclick="toggleUserMenu(event)">
+        <div class="user-card-avatar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <div class="user-card-info">
+          <div class="user-card-name">{{ current_user.full_name }}</div>
+          <div class="user-card-stats">
+            <span class="user-stat-cash" id="uc-cash">+0đ</span>
+            <span class="user-stat-hours" id="uc-hours">0h</span>
+          </div>
+        </div>
+      </button>
+
+      <div class="user-menu" id="user-menu" role="menu">
+        <div class="user-menu-header">
+          <div class="user-menu-avatar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div>
+            <div class="user-menu-name">{{ current_user.full_name }}</div>
+            <div class="user-menu-role">{% if current_user.role == 'admin' %}Quản trị{% else %}Nhân viên{% endif %}</div>
+          </div>
+        </div>
+
+        <div class="user-menu-section">
+          <div class="user-menu-row">
+            <span class="user-menu-label">Tiền trong ca</span>
+            <span class="user-menu-val is-highlight" id="um-total">0đ</span>
+          </div>
+          <div class="user-menu-row is-sub">
+            <span class="user-menu-label"><span class="user-menu-dot is-cash"></span>Tiền mặt</span>
+            <span class="user-menu-val" id="um-cash">0đ</span>
+          </div>
+          <div class="user-menu-row is-sub">
+            <span class="user-menu-label"><span class="user-menu-dot is-transfer"></span>Chuyển khoản</span>
+            <span class="user-menu-val" id="um-transfer">0đ</span>
+          </div>
+        </div>
+
+        <div class="user-menu-section">
+          <div class="user-menu-row">
+            <span class="user-menu-label">Đã làm việc ca này</span>
+            <span class="user-menu-val" id="um-current">0h 0m</span>
+          </div>
+          <div class="user-menu-row">
+            <span class="user-menu-label">Tổng giờ trong tháng</span>
+            <span class="user-menu-val" id="um-period">0h 0m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <a href="{{ url_for('pages.logout') }}" class="btn btn-end-shift btn-sm" style="white-space:nowrap;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      {% if current_user.role == 'staff' %}Kết thúc ca{% else %}Đăng xuất{% endif %}
+    </a>
+    {% endif %}
+  </div>
+</header>
+
+<!-- Sidebar -->
+<nav class="app-sidebar" id="app-sidebar" data-turbo-permanent>
+  <div class="sidebar-label">MENU CHÍNH</div>
+
+  <button class="sidebar-toggle" onclick="toggleSidebar()" title="Mở/thu sidebar">
+    <svg class="icon-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+
+  <a href="{{ url_for('pages.dashboard') }}" class="sidebar-link {% if request.endpoint == 'pages.dashboard' %}active{% endif %}" title="Bàn bida">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <span class="sidebar-link-text">Bàn bida</span>
+  </a>
+
+  <a href="{{ url_for('pages.retail') }}" class="sidebar-link {% if request.endpoint == 'pages.retail' %}active{% endif %}" title="Bán lẻ">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+    <span class="sidebar-link-text">Bán lẻ</span>
+  </a>
+
+  <a href="{{ url_for('pages.inventory') }}" class="sidebar-link {% if request.endpoint == 'pages.inventory' %}active{% endif %}" title="Kho hàng">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+    <span class="sidebar-link-text">Kho hàng</span>
+  </a>
+
+  <a href="{{ url_for('pages.debts') }}" class="sidebar-link {% if request.endpoint == 'pages.debts' %}active{% endif %}" title="Sổ nợ">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+    <span class="sidebar-link-text">Sổ nợ</span>
+  </a>
+
+  {% if current_user and current_user.role == 'staff' %}
+  <a href="{{ url_for('pages.my_report') }}" class="sidebar-link {% if request.endpoint == 'pages.my_report' %}active{% endif %}" title="Báo cáo của tôi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <span class="sidebar-link-text">Báo cáo</span>
+  </a>
+  {% endif %}
+
+  {% if current_user and current_user.role == 'admin' %}
+  <div class="sidebar-label">QUẢN LÝ</div>
+
+  <a href="{{ url_for('pages.report') }}" class="sidebar-link {% if request.endpoint == 'pages.report' %}active{% endif %}" title="Báo cáo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <span class="sidebar-link-text">Báo cáo</span>
+  </a>
+
+  <a href="{{ url_for('pages.shift') }}" class="sidebar-link {% if request.endpoint == 'pages.shift' %}active{% endif %}" title="Ca làm việc">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    <span class="sidebar-link-text">Ca làm việc</span>
+  </a>
+
+  <a href="{{ url_for('pages.settings') }}" class="sidebar-link {% if request.endpoint == 'pages.settings' %}active{% endif %}" title="Cài đặt">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    <span class="sidebar-link-text">Cài đặt</span>
+  </a>
+
+  <a href="{{ url_for('pages.admin') }}" class="sidebar-link {% if request.endpoint == 'pages.admin' %}active{% endif %}" title="Quản trị">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span class="sidebar-link-text">Quản trị</span>
+  </a>
+  {% endif %}
+</nav>
+
+<!-- Main -->
+<main class="app-main">
+  <div class="page-content">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<!-- Toast container -->
+<div id="toast-container" data-turbo-permanent></div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% if current_user %}
+<script>
+function _fmtMin(m) {
+  const h = Math.floor(m / 60), min = m % 60;
+  return h ? `${h}h ${min}m` : `${min}m`;
+}
+function _fmtMoneyShort(n) {
+  if (!n) return '+0đ';
+  return '+' + Number(n).toLocaleString('vi-VN') + 'đ';
+}
+function _fmtMoney(n) {
+  return (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
+}
+async function _updateUserCard() {
+  try {
+    const res = await GET('/api/staff/status');
+    if (!res.ok) return;
+    const d = res.data;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('uc-cash',  _fmtMoneyShort(d.total_revenue || 0));
+    set('uc-hours', _fmtMin(d.period_min || 0));
+    // Dropdown details
+    set('um-total',    _fmtMoney(d.total_revenue || 0));
+    set('um-cash',     _fmtMoney(d.cash_revenue || 0));
+    set('um-transfer', _fmtMoney(d.transfer_revenue || 0));
+    set('um-current',  _fmtMin(d.current_min || 0));
+    set('um-period',   _fmtMin(d.period_min || 0));
+  } catch {}
+}
+
+function toggleUserMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const wrap = document.getElementById('user-card-wrap');
+  if (!wrap) return;
+  const opening = !wrap.classList.contains('is-open');
+  wrap.classList.toggle('is-open');
+  if (opening) _updateUserCard();  // refresh values when opening
+}
+// Close dropdown on outside click / Escape
+if (!window._userMenuClickInited) {
+  window._userMenuClickInited = true;
+  document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('user-card-wrap');
+    if (!wrap || !wrap.classList.contains('is-open')) return;
+    if (!wrap.contains(e.target)) wrap.classList.remove('is-open');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const wrap = document.getElementById('user-card-wrap');
+    if (wrap) wrap.classList.remove('is-open');
+  });
+}
+// Run once + global interval (header is permanent across Turbo nav, so this won't double-register)
+if (!window._userCardInited) {
+  window._userCardInited = true;
+  _updateUserCard();
+  setInterval(_updateUserCard, 60000);
+}
+// Sync active sidebar link on Turbo nav (sidebar is permanent → won't auto-update)
+function _syncActiveSidebar() {
+  const path = location.pathname;
+  document.querySelectorAll('.app-sidebar .sidebar-link').forEach(a => {
+    const href = a.getAttribute('href');
+    a.classList.toggle('active', href === path);
+  });
+}
+// On every Turbo navigation: sync active link AND refresh the user-card values
+// (the card may have been replaced if we navigated through a standalone page like /logout)
+function _onTurboLoad() {
+  _syncActiveSidebar();
+  if (document.getElementById('uc-cash')) _updateUserCard();
+}
+document.addEventListener('turbo:load', _onTurboLoad);
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

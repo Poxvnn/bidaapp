@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% block title %}Ca Làm Việc — Bida Manager{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Ca Làm Việc</h1>
+    <p class="page-subtitle">Quản lý giờ làm việc của nhân viên</p>
+  </div>
+</div>
+
+<!-- Shift Hero -->
+<div class="shift-hero mb-4">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;position:relative;z-index:1;">
+    <div>
+      <div style="font-size:13px;opacity:.75;margin-bottom:6px;">Trạng thái ca</div>
+      {% if active_shift %}
+      <div style="font-size:22px;font-weight:800;">Đang làm việc</div>
+      <div style="font-size:13px;opacity:.8;margin-top:6px;">
+        Bắt đầu: {{ active_shift.checkin_at.strftime('%H:%M %d/%m/%Y') }}
+      </div>
+      {% else %}
+      <div style="font-size:22px;font-weight:800;">Chưa bắt đầu ca</div>
+      <div style="font-size:13px;opacity:.75;margin-top:6px;">Vui lòng check-in để bắt đầu</div>
+      {% endif %}
+    </div>
+    <div>
+      {% if active_shift %}
+      <button class="btn btn-end-shift btn-lg" onclick="openOverlay('checkout-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6"/></svg>
+        Kết Thúc Ca
+      </button>
+      {% else %}
+      <button class="btn btn-ok btn-lg" onclick="openOverlay('checkin-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        Bắt Đầu Ca
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if active_shift %}
+  <div style="margin-top:20px;position:relative;z-index:1;display:flex;gap:24px;flex-wrap:wrap;">
+    <div>
+      <div style="font-size:12px;opacity:.7;">Tiền mặt đầu ca</div>
+      <div style="font-size:20px;font-weight:700;">{{ '{:,.0f}'.format(active_shift.cash_start) }}đ</div>
+    </div>
+    <div>
+      <div style="font-size:12px;opacity:.7;">Thời gian làm</div>
+      <div style="font-size:20px;font-weight:700;" id="shift-duration">...</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- History -->
+{% if history %}
+<div class="section-title">Lịch Sử Ca Làm</div>
+<div class="card">
+  <div class="card-body" style="padding:0;">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Ngày</th>
+          <th>Bắt đầu</th>
+          <th>Kết thúc</th>
+          <th>Tiền đầu ca</th>
+          <th>Tiền cuối ca</th>
+          <th>Doanh thu</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in history %}
+        <tr>
+          <td>{{ s.checkin_at.strftime('%d/%m/%Y') }}</td>
+          <td>{{ s.checkin_at.strftime('%H:%M') }}</td>
+          <td>{{ s.checkout_at.strftime('%H:%M') if s.checkout_at else '—' }}</td>
+          <td>{{ '{:,.0f}'.format(s.cash_start) }}đ</td>
+          <td>{{ '{:,.0f}'.format(s.cash_end) }}đ</td>
+          <td class="font-semi text-purple">{{ '{:,.0f}'.format(s.revenue) }}đ</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-state-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--ring)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+  <p>Chưa có lịch sử ca làm</p>
+</div>
+{% endif %}
+
+<!-- Check-in Overlay -->
+<div class="overlay" id="checkin-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Bắt Đầu Ca Làm</h2>
+      <button class="modal-close" onclick="closeOverlay('checkin-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Tiền mặt đầu ca (đ)</label>
+        <input class="input" id="cash-start" type="number" placeholder="500000" value="0">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('checkin-overlay')">Huỷ</button>
+      <button class="btn btn-ok" onclick="checkin()">Bắt Đầu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Check-out Overlay -->
+<div class="overlay" id="checkout-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Kết Thúc Ca Làm</h2>
+      <button class="modal-close" onclick="closeOverlay('checkout-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Tiền mặt cuối ca (đ)</label>
+        <input class="input" id="cash-end" type="number" placeholder="800000" value="0">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('checkout-overlay')">Huỷ</button>
+      <button class="btn btn-end-shift" onclick="checkout()">Kết Thúc Ca</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  {% if active_shift %}
+  const CHECKIN_AT = '{{ active_shift.checkin_at.isoformat() }}';
+  {% else %}
+  const CHECKIN_AT = null;
+  {% endif %}
+</script>
+<script src="{{ url_for('static', filename='js/shift.js') }}"></script>
+{% endblock %}

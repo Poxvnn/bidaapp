@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% block title %}Bàn Bida — Bida Manager{% endblock %}
+
+{% block content %}
+<div class="page-header-fancy">
+  <div class="page-header-icon">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+  </div>
+  <div>
+    <h1 class="page-title-gradient">Danh sách bàn</h1>
+    <p class="page-subtitle">Chọn bàn để bắt đầu hoặc kết thúc</p>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid" id="stats-row">
+  <div class="stat-card">
+    <div class="stat-icon si-purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Tổng bàn</div><div class="stat-value" id="st-total">—</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Đang chơi</div><div class="stat-value" id="st-playing">—</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Trống</div><div class="stat-value" id="st-empty">—</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Doanh thu hôm nay</div><div class="stat-value" id="st-revenue">—</div></div>
+  </div>
+</div>
+
+<!-- Tables Grid -->
+<div class="tables-grid" id="tables-grid">
+  <div class="empty-state"><p>Đang tải...</p></div>
+</div>
+
+<!-- Start Session Overlay -->
+<div class="overlay" id="start-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title" id="start-modal-title">Mở bàn</h2>
+        <p style="color:var(--muted-fg);font-size:12px;margin-top:2px;">Chọn chế độ chơi cho bàn</p>
+      </div>
+      <button class="modal-close" onclick="closeOverlay('start-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="start-table-id">
+      <div class="form-label mb-2">Chế độ chơi</div>
+      <label class="session-mode-card active" id="mode-hourly-card" onclick="selectMode('hourly')">
+        <input type="radio" name="session-mode" value="hourly" id="mode-hourly" checked style="display:none">
+        <div class="session-mode-radio" id="mode-hourly-dot"></div>
+        <div>
+          <div style="font-weight:600;font-size:14px;">Chơi theo giờ</div>
+          <div style="color:var(--muted-fg);font-size:13px;" id="start-hourly-rate-display">—</div>
+        </div>
+      </label>
+      <label class="session-mode-card" id="mode-combo-card" style="margin-top:8px;" onclick="selectMode('combo')">
+        <input type="radio" name="session-mode" value="combo" id="mode-combo" style="display:none">
+        <div class="session-mode-radio" id="mode-combo-dot"></div>
+        <div>
+          <div style="font-weight:600;font-size:14px;">Chơi Combo</div>
+          <div style="color:var(--muted-fg);font-size:13px;">Chọn gói combo có thời gian</div>
+        </div>
+      </label>
+      <div id="combo-group" style="display:none;margin-top:12px;">
+        <label class="form-label">Chọn combo</label>
+        <select class="select" id="start-combo">
+          <option value="">— Chọn combo —</option>
+          {% for c in combos %}
+          <option value="{{ c._id }}">{{ c.name }} — {{ '{:,.0f}'.format(c.price) }}đ ({{ c.duration }} phút)</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('start-overlay')">Hủy</button>
+      <button id="start-confirm-btn" class="btn btn-brand" onclick="startSession()">
+        <span class="btn-label" style="display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Bắt đầu
+        </span>
+      </button>
+    </div>
+  </div>
+</div>
+<!-- ═══ Edit Time Popup ════════════════════════════════════════════════════ -->
+<div class="overlay" id="sp-edittime-overlay" style="z-index:1100;">
+  <div class="modal" style="max-width:360px;">
+    <div class="modal-header">
+      <h2 class="modal-title">Sửa giờ vào</h2>
+      <button class="modal-close" onclick="closeOverlay('sp-edittime-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Ngày</label>
+        <input class="input" type="date" id="sp-edit-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Giờ (24h)</label>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input class="input" type="number" id="sp-edit-hour" min="0" max="23" step="1" placeholder="HH" style="width:70px;text-align:center;font-size:18px;font-weight:600;">
+          <span style="font-size:20px;font-weight:700;color:var(--muted-fg);">:</span>
+          <input class="input" type="number" id="sp-edit-min" min="0" max="59" step="1" placeholder="MM" style="width:70px;text-align:center;font-size:18px;font-weight:600;">
+          <span style="color:var(--muted-fg);font-size:12px;margin-left:auto;">0 – 23 giờ</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('sp-edittime-overlay')">Hủy</button>
+      <button class="btn btn-brand" onclick="spSaveEditTime()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ Checkout Popup ════════════════════════════════════════════════════ -->
+<div class="overlay" id="sp-checkout-overlay" style="z-index:1100;">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Thanh toán — <span id="co-table-name"></span></h2>
+      <button class="modal-close" onclick="closeOverlay('sp-checkout-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--secondary);border-radius:var(--r-lg);padding:14px;margin-bottom:14px;">
+        <div class="flex justify-between text-sm mb-2"><span class="text-muted">Tiền bàn</span><span class="font-semi" id="co-table-fee">0đ</span></div>
+        <div class="flex justify-between text-sm mb-2"><span class="text-muted">Dịch vụ</span><span class="font-semi" id="co-service-fee">0đ</span></div>
+        <div class="flex justify-between text-sm mb-2">
+          <span class="text-muted">Giảm giá (%)</span>
+          <input type="number" class="input" id="co-discount" value="0" min="0" max="100" style="width:64px;height:28px;text-align:right;padding:2px 8px;" oninput="coUpdateTotal()">
+        </div>
+        <div style="height:1px;background:var(--border);margin:8px 0;"></div>
+        <div class="flex justify-between" style="font-size:16px;font-weight:700;"><span>Tổng</span><span id="co-total" style="color:var(--purple);">0đ</span></div>
+      </div>
+      <div class="form-group mb-3">
+        <label class="form-label">Phương thức thanh toán</label>
+        <div class="filter-chips">
+          <label class="filter-chip active" id="co-cash-chip"><input type="radio" name="co-method" value="cash" checked style="display:none">Tiền mặt</label>
+          <label class="filter-chip" id="co-transfer-chip"><input type="radio" name="co-method" value="transfer" style="display:none">Chuyển khoản</label>
+          <label class="filter-chip" id="co-mixed-chip"><input type="radio" name="co-method" value="mixed" style="display:none">Hỗn hợp</label>
+          <label class="filter-chip" id="co-debt-chip"><input type="radio" name="co-method" value="debt" style="display:none">Ghi nợ</label>
+        </div>
+      </div>
+      <div id="co-mixed-fields" style="display:none;flex-direction:column;gap:8px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label class="form-label" style="width:110px;margin:0;flex-shrink:0;">Tiền mặt (đ)</label>
+          <input class="input" type="number" id="co-cash-amount" placeholder="0" min="0" oninput="coMixedCalc('cash')" style="flex:1;">
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label class="form-label" style="width:110px;margin:0;flex-shrink:0;">Chuyển khoản (đ)</label>
+          <input class="input" type="number" id="co-transfer-amount" placeholder="0" min="0" oninput="coMixedCalc('transfer')" style="flex:1;">
+        </div>
+      </div>
+      <div id="co-debt-fields" style="display:none;flex-direction:column;gap:10px;margin-bottom:10px;">
+        <div class="form-group"><label class="form-label">Tên khách hàng</label><input class="input" id="co-debt-name" placeholder="Nguyễn Văn A"></div>
+        <div class="form-group"><label class="form-label">Số điện thoại</label><input class="input" id="co-debt-phone" placeholder="0909..."></div>
+        <div class="form-group"><label class="form-label">Ghi chú khoản nợ</label><input class="input" id="co-debt-note" placeholder="VD: hẹn trả cuối tuần, khách quen..."></div>
+      </div>
+      <div class="form-group"><label class="form-label">Ghi chú</label><input class="input" id="co-note" placeholder="Không có ghi chú"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('sp-checkout-overlay')">Hủy</button>
+      <button class="btn btn-brand" onclick="coConfirm()">Xác nhận kết thúc</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Service Sheet (slides from bottom) ════════════════════════════════ -->
+<div class="ss-overlay" id="ss-overlay" onclick="ssOutsideClick(event)">
+  <div class="ss-sheet" onclick="event.stopPropagation()">
+    <div class="ss-handle"></div>
+    <div class="ss-header">
+      <div>
+        <div class="ss-title" id="ss-title">Dịch vụ</div>
+        <div class="ss-subtitle">Thêm đồ ăn, thức uống và dịch vụ</div>
+      </div>
+      <button class="ss-close" onclick="ssSaveAndClose()" aria-label="Đóng">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="ss-body">
+      <div class="ss-main">
+        <div class="ss-toolbar">
+          <div class="ss-tabs" id="ss-tabs">
+            <button class="ss-chip is-active" onclick="ssFilterCat(this,'')">Tất cả</button>
+          </div>
+          <div class="ss-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="ss-search-input" placeholder="Tìm sản phẩm..." oninput="ssFilterItems()">
+          </div>
+        </div>
+
+        <div class="ss-content">
+          <!-- Product grid -->
+          <div class="ss-grid" id="ss-grid">
+            <div class="ss-loading">Đang tải...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right side: Existing orders + pending -->
+      <aside class="ss-side">
+        <div class="ss-side-section" id="ss-existing-wrap" style="display:none;">
+          <div class="ss-side-title">Đã đặt</div>
+          <div class="ss-existing-list" id="ss-existing-list"></div>
+        </div>
+        <div class="ss-side-section" id="ss-pending-wrap" style="display:none;">
+          <div class="ss-side-title is-new">Thêm mới</div>
+          <div class="ss-pending-list" id="ss-pending-list"></div>
+        </div>
+        <div class="ss-side-empty" id="ss-side-empty">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          <div>Chưa có món nào</div>
+          <div class="ss-side-empty-hint">Chọn sản phẩm bên trái</div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="ss-footer">
+      <div class="ss-footer-info">
+        <div class="ss-footer-label">Thêm vào bill</div>
+        <div class="ss-footer-total" id="ss-pending-total">0đ</div>
+      </div>
+      <button class="ss-save-btn" onclick="ssSaveAndClose()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+        Lưu &amp; Đóng
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

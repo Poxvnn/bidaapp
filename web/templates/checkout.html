@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check-out — Bida Manager</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/glass.css') }}">
+  <!-- Force fresh fetch every time Turbo navigates here so inline scripts re-init the summary -->
+  <meta name="turbo-cache-control" content="no-cache">
+  <style>
+    /* Scoped under .co-page so styles don't leak when Turbo navigates to other pages */
+    .co-page { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; background:var(--bg); padding:20px; }
+    .co-page .co-wrap { width:100%; max-width:440px; }
+    .co-page .co-logo { width:60px; height:60px; border-radius:50%; background:var(--grad-brand); display:flex; align-items:center; justify-content:center; margin:0 auto 14px; box-shadow:0 4px 20px rgba(124,58,237,.35); }
+    .co-page .co-shop { font-size:22px; font-weight:800; text-align:center; margin-bottom:4px; }
+    .co-page .co-greeting { color:var(--muted-fg); font-size:13px; text-align:center; margin-bottom:28px; }
+    .co-page .co-card { background:var(--card); border:1px solid var(--border); border-radius:var(--r-xl); padding:28px; box-shadow:var(--shadow-md); }
+    .co-page .co-icon-wrap { width:48px; height:48px; border-radius:50%; background:rgba(22,163,74,.12); display:flex; align-items:center; justify-content:center; margin:0 auto 14px; }
+    .co-page .co-title { font-size:18px; font-weight:700; text-align:center; margin-bottom:6px; }
+    .co-page .co-sub { color:var(--muted-fg); font-size:13px; text-align:center; margin-bottom:22px; }
+    .co-page .summary-box { background:var(--secondary); border-radius:var(--r-lg); padding:16px; margin-bottom:20px; }
+    .co-page .summary-row { display:flex; justify-content:space-between; align-items:center; font-size:13px; padding:4px 0; }
+    .co-page .summary-row .lbl { color:var(--muted-fg); }
+    .co-page .summary-row .val { font-weight:600; }
+    .co-page .summary-divider { height:1px; background:var(--border); margin:8px 0; }
+    .co-page .summary-total .lbl { font-weight:700; color:var(--fg); font-size:14px; }
+    .co-page .summary-total .val { font-weight:700; font-size:16px; color:var(--purple); }
+    .co-page .diff-row {
+      display:flex; align-items:center; justify-content:space-between;
+      margin-top:8px; padding:8px 12px;
+      border-radius:var(--r-md); font-size:13px; font-weight:600;
+    }
+    .co-page .diff-row.is-short { background:rgba(248,113,113,.1); color:var(--err); border:1px solid rgba(248,113,113,.25); }
+    .co-page .diff-row.is-over  { background:rgba(74,222,128,.1);  color:var(--green); border:1px solid rgba(74,222,128,.25); }
+    .co-page .diff-row.is-ok    { background:rgba(168,85,247,.08); color:var(--purple); border:1px solid rgba(168,85,247,.2); }
+  </style>
+</head>
+<body class="co-page">
+<div class="co-wrap">
+  <div class="co-logo" style="background:none;box-shadow:none;">
+    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo" style="width:60px;height:60px;object-fit:contain;border-radius:10px;">
+  </div>
+  <div class="co-shop">{{ cfg_shop_name }}</div>
+  <div class="co-greeting">Kết thúc ca — <strong>{{ current_user.full_name }}</strong></div>
+
+  <div class="co-card">
+    <div class="co-icon-wrap">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="co-title">Tổng kết ca làm việc</div>
+    <div class="co-sub">Vui lòng kiểm tra và xác nhận trước khi đăng xuất</div>
+
+    <div class="summary-box">
+      <div class="summary-row">
+        <span class="lbl">Bắt đầu ca</span>
+        <span class="val">{{ checkin_str }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">Kết thúc</span>
+        <span class="val" id="now-time">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">Thời gian làm việc</span>
+        <span class="val" id="duration">—</span>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-row">
+        <span class="lbl">Tiền mặt đầu ca</span>
+        <span class="val">{{ '{:,.0f}'.format(active_shift.get('cash_start', 0)) }}đ</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">Tiền mặt thu trong ca</span>
+        <span class="val" id="co-cash-revenue" style="color:var(--green);">Đang tải...</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">Chuyển khoản trong ca</span>
+        <span class="val" id="co-transfer-revenue" style="color:var(--blue);">Đang tải...</span>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-row summary-total">
+        <span class="lbl">Tổng doanh thu ca</span>
+        <span class="val" id="co-total-revenue">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">Nước đã bán / còn lại</span>
+        <span class="val" id="co-items-ratio">—</span>
+      </div>
+    </div>
+
+    <div class="form-group mb-3">
+      <label class="form-label">Tiền mặt thực thu trong ca (VNĐ)</label>
+      <div class="text-sm text-muted" style="margin:4px 0 6px;">Hệ thống ghi nhận: <strong id="co-expected">—</strong></div>
+      <input class="input" type="number" id="cash-end" placeholder="0" value="0" min="0" oninput="recalcDiff()" inputmode="numeric">
+      <div id="diff-row" class="diff-row" style="display:none;">
+        <span id="diff-label"></span>
+        <span id="diff-value"></span>
+      </div>
+    </div>
+
+    <div class="form-group mb-4" id="reason-wrap" style="display:none;">
+      <label class="form-label" style="color:var(--err);">Lý do thiếu tiền <span style="font-weight:400;">(bắt buộc)</span></label>
+      <textarea class="input" id="shortage-reason" rows="2" placeholder="khách đổi tiền bank lấy tiền mặt 500k, chi tạm ứng 20k..."></textarea>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button class="btn btn-brand btn-full" onclick="doCheckout()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Xác nhận &amp; Đăng xuất
+      </button>
+      <a href="/dashboard" class="btn btn-secondary btn-full" style="text-decoration:none;text-align:center;">
+        Quay lại làm việc
+      </a>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+  // WRAP IN IIFE — top-level `const` would crash on Turbo re-execute with
+  // "Identifier already declared". The IIFE creates a fresh scope each time.
+  (function() {
+    const checkinIso = "{{ active_shift.get('checkin_at').strftime('%Y-%m-%dT%H:%M:%S+00:00') }}";
+    const cashStart  = {{ active_shift.get('cash_start', 0) }};
+    let   expectedCash = cashStart;
+
+    function updateTime() {
+      const now = new Date();
+      const checkin = new Date(checkinIso);
+      const diffMs = now - checkin;
+      const h = Math.floor(diffMs / 3600000);
+      const m = Math.floor((diffMs % 3600000) / 60000);
+      const tEl = document.getElementById('now-time');
+      const dEl = document.getElementById('duration');
+      if (tEl) tEl.textContent = now.toLocaleTimeString('vi-VN', { hour:'2-digit', minute:'2-digit' });
+      if (dEl) dEl.textContent = `${h} giờ ${m} phút`;
+    }
+
+    async function loadSummary() {
+      const setLoading = (id, msg) => { const el = document.getElementById(id); if (el) el.textContent = msg; };
+      setLoading('co-cash-revenue', 'Đang tải...');
+      setLoading('co-transfer-revenue', 'Đang tải...');
+      setLoading('co-total-revenue', '—');
+      setLoading('co-items-ratio', '—');
+      setLoading('co-expected', '—');
+      try {
+        const res = await GET('/api/shift/summary');
+        if (!res.ok) {
+          setLoading('co-cash-revenue', '—');
+          setLoading('co-transfer-revenue', '—');
+          return;
+        }
+        const d = res.data;
+        document.getElementById('co-cash-revenue').textContent = fmtCurrency(d.cash_revenue);
+        document.getElementById('co-transfer-revenue').textContent = fmtCurrency(d.transfer_revenue);
+        document.getElementById('co-total-revenue').textContent = fmtCurrency(d.revenue);
+        document.getElementById('co-items-ratio').textContent = `${d.items_sold} / ${d.items_remaining}`;
+        expectedCash = d.cash_revenue || 0;
+        document.getElementById('co-expected').textContent = fmtCurrency(expectedCash);
+        document.getElementById('cash-end').value = expectedCash;
+        recalcDiff();
+      } catch (e) {
+        setLoading('co-cash-revenue', '—');
+        setLoading('co-transfer-revenue', '—');
+      }
+    }
+
+    function recalcDiff() {
+      const cashEnd = parseInt(document.getElementById('cash-end').value) || 0;
+      const diff    = cashEnd - expectedCash;
+      const row     = document.getElementById('diff-row');
+      const lbl     = document.getElementById('diff-label');
+      const val     = document.getElementById('diff-value');
+      const reason  = document.getElementById('reason-wrap');
+      if (!row) return;
+      row.style.display = '';
+      row.classList.remove('is-short', 'is-over', 'is-ok');
+      if (diff < 0) {
+        row.classList.add('is-short');
+        lbl.textContent = 'Thiếu';
+        val.textContent = '−' + fmtCurrency(Math.abs(diff));
+        reason.style.display = '';
+      } else if (diff > 0) {
+        row.classList.add('is-over');
+        lbl.textContent = 'Dư';
+        val.textContent = '+' + fmtCurrency(diff);
+        reason.style.display = 'none';
+      } else {
+        row.classList.add('is-ok');
+        lbl.textContent = 'Khớp';
+        val.textContent = fmtCurrency(0);
+        reason.style.display = 'none';
+      }
+    }
+
+    async function doCheckout() {
+      const cashEnd = parseInt(document.getElementById('cash-end').value) || 0;
+      const reason  = document.getElementById('shortage-reason').value.trim();
+      if (cashEnd < expectedCash && !reason) {
+        Toast.warn('Tiền mặt thiếu — vui lòng nhập lý do');
+        document.getElementById('shortage-reason').focus();
+        return;
+      }
+      const res = await POST('/api/shift/checkout', { cash_end: cashEnd, shortage_reason: reason });
+      if (res.ok) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/do-logout';
+        document.body.appendChild(form);
+        form.submit();
+      } else {
+        Toast.err(res.error || 'Lỗi kết thúc ca');
+      }
+    }
+
+    // Expose for inline onclick handlers
+    window.doCheckout = doCheckout;
+    window.recalcDiff = recalcDiff;
+
+    // Initial run + pageReady so Turbo re-entries trigger init too
+    updateTime();
+    loadSummary();
+    if (typeof pageReady === 'function') {
+      pageReady(() => { updateTime(); loadSummary(); });
+    }
+    if (typeof pageInterval === 'function') pageInterval(updateTime, 30000);
+    else setInterval(updateTime, 30000);
+  })();
+</script>
+</body>
+</html>

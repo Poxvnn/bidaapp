@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}Báo Cáo — Bida Manager{% endblock %}
+
+{% block content %}
+<div class="page-header" style="flex-wrap:wrap;gap:14px;">
+  <div>
+    <h1 class="page-title">Báo Cáo</h1>
+    <p class="page-subtitle">Thống kê doanh thu và hoạt động</p>
+  </div>
+  <!-- Date range controls -->
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div class="filter-chips" id="preset-chips">
+      <button class="filter-chip active" data-preset="today"     onclick="setPreset(this,'today')">Hôm nay</button>
+      <button class="filter-chip"        data-preset="yesterday" onclick="setPreset(this,'yesterday')">Hôm qua</button>
+      <button class="filter-chip"        data-preset="7days"     onclick="setPreset(this,'7days')">7 ngày</button>
+      <button class="filter-chip"        data-preset="30days"    onclick="setPreset(this,'30days')">30 ngày</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <input type="date" id="date-from" class="input" style="width:142px;height:34px;" oninput="onCustomDate()">
+      <span style="color:var(--muted-fg);font-size:13px;">đến</span>
+      <input type="date" id="date-to"   class="input" style="width:142px;height:34px;" oninput="onCustomDate()">
+      <button class="btn btn-brand btn-sm" onclick="applyCustomDate()">Xem</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="filter-chips mb-4" id="report-tabs">
+  <button class="filter-chip active" onclick="switchTab('overview',this)">Tổng quan</button>
+  <button class="filter-chip"        onclick="switchTab('transactions',this)">Lịch sử giao dịch</button>
+  <button class="filter-chip"        onclick="switchTab('shifts',this)">Báo cáo ca</button>
+  <button class="filter-chip"        onclick="switchTab('hours',this)">Giờ làm việc</button>
+</div>
+
+<!-- ═══ Tab: Tổng quan ═══════════════════════════════════════════════════════ -->
+<div id="tab-overview">
+  <div class="stats-grid mb-4">
+    <div class="stat-card">
+      <div class="stat-icon si-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+      <div class="stat-info"><div class="stat-label">Tổng doanh thu</div><div class="stat-value" id="rp-total">—</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon si-purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <div class="stat-info"><div class="stat-label">Phiên bida</div><div class="stat-value" id="rp-sessions">—</div><div class="stat-note" id="rp-session-revenue">—</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon si-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg></div>
+      <div class="stat-info"><div class="stat-label">Bán lẻ</div><div class="stat-value" id="rp-retail">—</div><div class="stat-note" id="rp-retail-revenue">—</div></div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Doanh thu theo bàn</h3></div>
+      <div class="card-body"><div id="table-revenue-list"><div class="empty-state"><p class="text-muted">Đang tải...</p></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Phương thức thanh toán</h3></div>
+      <div class="card-body"><div id="payment-analysis"><div class="empty-state"><p class="text-muted">Đang tải...</p></div></div></div>
+    </div>
+  </div>
+
+  <div class="card mt-4">
+    <div class="card-header"><h3 class="card-title">Sản phẩm bán chạy</h3></div>
+    <div class="card-body" style="padding:0 20px 20px;">
+      <div id="top-items-list"><div class="empty-state"><p class="text-muted">Đang tải...</p></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Tab: Giao dịch ══════════════════════════════════════════════════════ -->
+<div id="tab-transactions" style="display:none;">
+  <div class="card">
+    <div class="card-header" style="justify-content:space-between;">
+      <h3 class="card-title">Lịch sử giao dịch</h3>
+      <span class="badge badge-empty" id="txn-count">0 giao dịch</span>
+    </div>
+    <div class="card-body" style="padding:0;">
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="txn-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Loại</th>
+              <th>Mô tả</th>
+              <th>Thời lượng</th>
+              <th>Thanh toán</th>
+              <th>Nhân viên</th>
+              <th style="text-align:right;">Tổng</th>
+            </tr>
+          </thead>
+          <tbody id="txn-body">
+            <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted-fg);">Đang tải...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Tab: Ca làm việc ════════════════════════════════════════════════════ -->
+<div id="tab-shifts" style="display:none;">
+  <div class="card">
+    <div class="card-header" style="justify-content:space-between;">
+      <h3 class="card-title">Lịch sử ca làm việc</h3>
+      <span class="badge badge-empty" id="shift-count">0 ca</span>
+    </div>
+    <div class="card-body" style="padding:0;">
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="shift-table">
+          <thead>
+            <tr>
+              <th>Nhân viên</th>
+              <th>Giờ vào</th>
+              <th>Giờ ra</th>
+              <th>Thời gian</th>
+              <th>Tiền đầu ca</th>
+              <th>Tiền cuối ca</th>
+              <th style="text-align:right;">Doanh thu ca</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="shift-body">
+            <tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted-fg);">Đang tải...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Tab: Giờ làm ════════════════════════════════════════════════════════ -->
+<div id="tab-hours" style="display:none;">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Tổng giờ làm theo nhân viên</h3></div>
+    <div class="card-body" style="padding:0;">
+      <table class="tbl" id="hours-table">
+        <thead>
+          <tr>
+            <th>Nhân viên</th>
+            <th style="text-align:center;">Số ca</th>
+            <th style="text-align:center;">Tổng giờ làm</th>
+            <th style="text-align:right;">Doanh thu ghi nhận</th>
+          </tr>
+        </thead>
+        <tbody id="hours-body">
+          <tr><td colspan="4" style="text-align:center;padding:32px;color:var(--muted-fg);">Đang tải...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<!-- ═══ Transaction Detail Modal ════════════════════════════════════════════ -->
+<div class="overlay" id="txn-detail-overlay" style="z-index:1100;">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="txd-title">Chi tiết giao dịch</h2>
+      <button class="modal-close" onclick="closeOverlay('txn-detail-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="txd-body"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+{% endblock %}

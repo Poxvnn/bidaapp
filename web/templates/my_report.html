@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% block title %}Báo Cáo Cá Nhân — Bida Manager{% endblock %}
+
+{% block content %}
+<!-- Loading overlay (sits on top until first data load completes) -->
+<div class="mr-loading" id="mr-loading">
+  <div class="mr-loading-card">
+    <div class="mr-loading-orb">
+      <div class="mr-loading-ring"></div>
+      <div class="mr-loading-ring is-2"></div>
+      <div class="mr-loading-ring is-3"></div>
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    </div>
+    <div class="mr-loading-title">Đang tải báo cáo</div>
+    <div class="mr-loading-sub">Tổng hợp giao dịch, nợ và lịch sử ca…</div>
+    <div class="mr-loading-bar"><div class="mr-loading-bar-fill"></div></div>
+  </div>
+</div>
+
+<div class="page-header-fancy">
+  <div class="page-header-icon">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+  </div>
+  <div>
+    <h1 class="page-title-gradient">Báo Cáo Của Tôi</h1>
+    <p class="page-subtitle">Tổng quan ca làm việc và doanh thu cá nhân</p>
+  </div>
+</div>
+
+<!-- Top stat cards -->
+<div class="stats-grid" id="mr-stats">
+  <div class="stat-card">
+    <div class="stat-icon si-purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Doanh thu ca hiện tại</div><div class="stat-value" id="mr-revenue">—</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Giờ làm ca này</div><div class="stat-value" id="mr-current-hours">—</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Tổng giờ trong tháng</div><div class="stat-value" id="mr-period-hours">—</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11H5a2 2 0 00-2 2v7a2 2 0 002 2h14a2 2 0 002-2v-7a2 2 0 00-2-2h-4"/><polyline points="9 6 12 3 15 6"/></svg></div>
+    <div class="stat-info"><div class="stat-label">Nợ chưa thu</div><div class="stat-value" id="mr-debt-total">—</div></div>
+  </div>
+</div>
+
+<!-- Current shift breakdown -->
+<div class="mr-section" id="mr-current-wrap" style="display:none;">
+  <div class="mr-section-head">
+    <div class="mr-section-title">Ca làm việc hiện tại</div>
+    <div class="mr-section-sub" id="mr-current-meta">—</div>
+  </div>
+  <div class="mr-current-grid">
+    <div class="mr-mini-stat">
+      <div class="mr-mini-label">Tiền mặt</div>
+      <div class="mr-mini-val is-green" id="mr-cur-cash">0đ</div>
+    </div>
+    <div class="mr-mini-stat">
+      <div class="mr-mini-label">Chuyển khoản</div>
+      <div class="mr-mini-val is-blue" id="mr-cur-transfer">0đ</div>
+    </div>
+    <div class="mr-mini-stat">
+      <div class="mr-mini-label">Số phiên bida</div>
+      <div class="mr-mini-val" id="mr-cur-sessions">0</div>
+    </div>
+    <div class="mr-mini-stat">
+      <div class="mr-mini-label">Đơn bán lẻ</div>
+      <div class="mr-mini-val" id="mr-cur-retail">0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="mr-tabs">
+  <button class="mr-tab is-active" data-tab="txns" onclick="mrSwitchTab('txns', this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+    Lịch sử giao dịch
+  </button>
+  <button class="mr-tab" data-tab="debts" onclick="mrSwitchTab('debts', this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+    Nợ chưa thu
+    <span class="mr-tab-badge" id="mr-tab-debt-count" style="display:none;">0</span>
+  </button>
+  <button class="mr-tab" data-tab="history" onclick="mrSwitchTab('history', this)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    Lịch sử ca làm việc
+  </button>
+</div>
+
+<!-- TAB: Transactions -->
+<div class="mr-tab-pane is-active" id="mr-pane-txns">
+  <div class="mr-section">
+    <div class="mr-section-head">
+      <div class="mr-section-title">Lịch sử giao dịch</div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <div class="filter-chips" style="margin-right:8px;">
+          <button class="filter-chip active" id="mr-range-current" onclick="mrSetRange('current')">Ca này</button>
+          <button class="filter-chip" id="mr-range-all" onclick="mrSetRange('all')">Tất cả</button>
+        </div>
+        <span class="mr-badge" id="mr-tx-count">0 giao dịch</span>
+      </div>
+    </div>
+    <div class="mr-table-wrap">
+      <table class="mr-table">
+        <thead>
+          <tr>
+            <th>Thời gian</th>
+            <th>Loại</th>
+            <th>Nội dung</th>
+            <th>Phương thức</th>
+            <th style="text-align:right;">Số tiền</th>
+          </tr>
+        </thead>
+        <tbody id="mr-tx-tbody">
+          <tr><td colspan="5" class="text-center text-muted" style="padding:24px;">Đang tải...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: Debts -->
+<div class="mr-tab-pane" id="mr-pane-debts" style="display:none;">
+  <div class="mr-section">
+    <div class="mr-section-head">
+      <div class="mr-section-title">Nợ chưa thu (do tôi tạo)</div>
+      <span class="mr-badge is-warn" id="mr-debt-count">0 khoản</span>
+    </div>
+    <div class="mr-table-wrap">
+      <table class="mr-table">
+        <thead>
+          <tr>
+            <th>Khách hàng</th>
+            <th>SĐT</th>
+            <th>Ghi chú</th>
+            <th style="text-align:right;">Tổng</th>
+            <th style="text-align:right;">Còn nợ</th>
+            <th>Ngày tạo</th>
+          </tr>
+        </thead>
+        <tbody id="mr-debt-tbody">
+          <tr><td colspan="6" class="text-center text-muted" style="padding:24px;">Đang tải...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: Shift history -->
+<div class="mr-tab-pane" id="mr-pane-history" style="display:none;">
+  <div class="mr-section">
+    <div class="mr-section-head">
+      <div class="mr-section-title">Lịch sử ca làm việc (gần nhất)</div>
+      <span class="mr-badge" id="mr-hist-count">0 ca</span>
+    </div>
+    <div class="mr-table-wrap">
+      <table class="mr-table">
+        <thead>
+          <tr>
+            <th>Bắt đầu</th>
+            <th>Kết thúc</th>
+            <th>Giờ làm</th>
+            <th style="text-align:right;">Doanh thu</th>
+            <th style="text-align:right;">Tiền mặt</th>
+            <th style="text-align:right;">CK</th>
+            <th style="text-align:right;">Lệch</th>
+          </tr>
+        </thead>
+        <tbody id="mr-hist-tbody">
+          <tr><td colspan="7" class="text-center text-muted" style="padding:24px;">Đang tải...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Transaction Detail Overlay -->
+<div class="overlay" id="mr-detail-overlay">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title" id="mr-detail-title">Chi tiết giao dịch</h2>
+        <p style="color:var(--muted-fg);font-size:12px;margin-top:2px;" id="mr-detail-sub">—</p>
+      </div>
+      <button class="modal-close" onclick="closeOverlay('mr-detail-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="mr-detail-body">
+      <div class="text-center text-muted" style="padding:30px;">Đang tải...</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('mr-detail-overlay')">Đóng</button>
+      <button class="btn btn-brand" id="mr-detail-print" onclick="mrPrintCurrent()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        In hóa đơn
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/my_report.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% block title %}{{ sess.table_name }} — Phiên Chơi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ sess.table_name }}</h1>
+    <p class="page-subtitle">Phiên {{ 'combo: ' + sess.combo_name if sess.type == 'combo' else 'giờ thường' }}</p>
+  </div>
+  <a href="{{ url_for('pages.dashboard') }}" class="btn btn-secondary">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    Quay lại
+  </a>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start;">
+
+  <!-- Left: Timer + Orders -->
+  <div>
+    <!-- Session Hero -->
+    <div class="session-hero">
+      <div class="session-table-name">{{ sess.table_name }}</div>
+      <div class="session-timer" id="session-timer">00:00:00</div>
+      <div style="margin-top:10px;opacity:.85;font-size:13px;">
+        Bắt đầu: <span id="start-time-display">{{ sess.start_time }}</span>
+      </div>
+    </div>
+
+    <!-- Orders -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <h3 class="card-title">Đơn hàng</h3>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="openOverlay('add-service-overlay')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Thêm dịch vụ
+          </button>
+          <button class="btn btn-outline btn-sm" onclick="openOverlay('add-combo-overlay')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            Thêm combo
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="order-list" id="order-list">
+          <div class="empty-state"><p class="text-muted text-sm">Chưa có đơn hàng</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Bill -->
+  <div>
+    <div class="card" style="position:sticky;top:calc(var(--header-h) + 28px);">
+      <div class="card-header">
+        <h3 class="card-title">Tổng tiền</h3>
+      </div>
+      <div class="card-body">
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+          <div class="flex justify-between text-sm"><span class="text-muted">Thời gian chơi</span><span class="font-semi" id="time-display">0 phút</span></div>
+          <div class="flex justify-between text-sm"><span class="text-muted">Tiền bàn</span><span class="font-semi" id="table-fee">0đ</span></div>
+          <div class="flex justify-between text-sm"><span class="text-muted">Dịch vụ</span><span class="font-semi" id="service-fee">0đ</span></div>
+          <div class="divider"></div>
+          <div class="flex justify-between" style="font-size:18px;font-weight:700;">
+            <span>Tổng cộng</span>
+            <span id="total-display" style="color:var(--purple);">0đ</span>
+          </div>
+        </div>
+        <button class="btn btn-brand btn-full btn-lg" onclick="openOverlay('end-overlay')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+          Kết Thúc Phiên
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Service Overlay (drawer) -->
+<div class="overlay" id="add-service-overlay" style="justify-content:flex-end;align-items:stretch;padding:0;" onclick="handleServiceOverlayClick(event)">
+  <div class="service-drawer" onclick="event.stopPropagation()">
+
+    <!-- Left: product browser -->
+    <div class="service-drawer-left">
+      <div class="service-drawer-head">
+        <div>
+          <div class="modal-title">Dịch vụ — {{ sess.table_name }}</div>
+          <div style="color:var(--muted-fg);font-size:12px;margin-top:2px;">Thêm đồ ăn, thức uống và dịch vụ cho bàn</div>
+        </div>
+        <button class="modal-close" onclick="saveServiceAndClose()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="filter-chips mb-3" id="service-cat-chips">
+        <button class="filter-chip active" onclick="filterCat(this,'')">Tất cả</button>
+        {% for cat in categories %}
+        <button class="filter-chip" onclick="filterCat(this,'{{ cat }}')">{{ cat }}</button>
+        {% endfor %}
+        <button class="filter-chip" onclick="filterCat(this,'combo')">Combo</button>
+      </div>
+      <div class="search-bar mb-3">
+        <svg class="search-bar-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input class="input" id="service-search" placeholder="Tìm sản phẩm..." oninput="filterServices()">
+      </div>
+      <div class="service-grid" id="service-grid">
+        {% for item in menu %}
+        <div class="product-card service-item{% if item.stock <= 0 %} product-out{% endif %}"
+             data-id="{{ item._id }}" data-name="{{ item.name }}" data-price="{{ item.price }}" data-cat="{{ item.category }}"
+             {% if item.stock > 0 %}onclick="addServiceItem(this,'{{ item._id }}','{{ item.name }}',{{ item.price }})"{% endif %}>
+          <div class="product-card-img" style="position:relative;">
+            {% if item.image_url %}
+            <img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy" onerror="this.style.display='none'">
+            {% endif %}
+            {% if item.stock <= 0 %}
+            <div class="sold-out-badge">Hết hàng</div>
+            {% endif %}
+          </div>
+          <div class="product-card-body">
+            <div class="product-card-name">{{ item.name }}</div>
+            <div style="font-size:11px;color:var(--muted-fg);margin-bottom:2px;">{{ item.category }}</div>
+            <div class="product-card-price">{{ '{:,.0f}'.format(item.price) }} VNĐ</div>
+            <div class="product-card-stock">Kho: {{ item.stock }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Right: pending cart -->
+    <div class="service-drawer-right">
+      <div id="service-cart-badge" style="display:none;background:var(--grad-brand);color:#fff;padding:12px 14px;border-radius:var(--r-lg);margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;opacity:.9;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 001.98 1.61h9.72a2 2 0 001.98-1.61L23 6H6"/></svg>
+          <span id="cart-count">0</span> món
+        </div>
+        <div style="font-size:16px;font-weight:700;" id="cart-total-display">0đ</div>
+      </div>
+
+      <div style="font-weight:700;font-size:14px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 001.98 1.61h9.72a2 2 0 001.98-1.61L23 6H6"/></svg>
+        Đã order
+      </div>
+      <div id="pending-cart-list" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0;">
+        <div class="text-muted text-sm text-center" style="padding:32px 0;">Chưa chọn món nào</div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;">
+        <div class="flex justify-between" style="font-weight:700;font-size:14px;">
+          <span>Tổng dịch vụ</span>
+          <span id="pending-total" style="color:var(--purple);">0 VNĐ</span>
+        </div>
+        <button class="btn btn-brand btn-full mt-3" onclick="saveServiceAndClose()" style="font-size:13px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Lưu &amp; Đóng
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Add Combo Overlay -->
+<div class="overlay" id="add-combo-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Thêm Combo</h2>
+      <button class="modal-close" onclick="closeOverlay('add-combo-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        {% for c in combos %}
+        <div class="card" style="padding:14px;cursor:pointer;border:1.5px solid var(--border);transition:all .15s;" onclick="addCombo('{{ c._id }}','{{ c.name }}')" onmouseenter="this.style.borderColor='var(--purple)'" onmouseleave="this.style.borderColor='var(--border)'">
+          <div class="flex justify-between items-center">
+            <div>
+              <div class="font-semi" style="font-size:14px;">{{ c.name }}</div>
+              <div class="text-sm text-muted">{{ c.duration }} phút</div>
+            </div>
+            <div style="font-size:16px;font-weight:700;color:var(--purple);">{{ '{:,.0f}'.format(c.price) }}đ</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- End Session Overlay -->
+<div class="overlay" id="end-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Kết Thúc Phiên</h2>
+      <button class="modal-close" onclick="closeOverlay('end-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <!-- Bill summary -->
+      <div style="background:var(--secondary);border-radius:var(--r-lg);padding:16px;margin-bottom:16px;">
+        <div class="flex justify-between mb-2 text-sm"><span class="text-muted">Tiền bàn</span><span class="font-semi" id="bill-table">0đ</span></div>
+        <div class="flex justify-between mb-2 text-sm"><span class="text-muted">Dịch vụ</span><span class="font-semi" id="bill-service">0đ</span></div>
+        <div class="flex justify-between mb-2 text-sm">
+          <span class="text-muted">Giảm giá (%)</span>
+          <input type="number" class="input" id="bill-discount-pct" value="0" min="0" max="100" style="width:70px;height:30px;text-align:right;" oninput="updateBill()">
+        </div>
+        <div class="divider"></div>
+        <div class="flex justify-between" style="font-size:16px;font-weight:700;"><span>Tổng</span><span id="bill-total" style="color:var(--purple);">0đ</span></div>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label">Phương thức thanh toán</label>
+        <div class="filter-chips">
+          <label class="filter-chip active" id="pay-cash-chip"><input type="radio" name="pay-method" value="cash" checked style="display:none">Tiền mặt</label>
+          <label class="filter-chip" id="pay-transfer-chip"><input type="radio" name="pay-method" value="transfer" style="display:none">Chuyển khoản</label>
+          <label class="filter-chip" id="pay-debt-chip"><input type="radio" name="pay-method" value="debt" style="display:none">Ghi nợ</label>
+        </div>
+      </div>
+
+      <div id="debt-fields" style="display:none;gap:12px;flex-direction:column;">
+        <div class="form-group">
+          <label class="form-label">Tên khách hàng</label>
+          <input class="input" id="debt-name" placeholder="Nguyễn Văn A">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Số điện thoại</label>
+          <input class="input" id="debt-phone" placeholder="0909...">
+        </div>
+      </div>
+
+      <div class="form-group mt-3">
+        <label class="form-label">Ghi chú</label>
+        <input class="input" id="bill-note" placeholder="Không có ghi chú">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('end-overlay')">Huỷ</button>
+      <button class="btn btn-brand" onclick="endSession()">Xác nhận & Kết thúc</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SESSION_ID = '{{ sess._id }}';
+  const SESSION_TYPE = '{{ sess.type }}';
+  const SESSION_START = '{{ sess.start_time }}';
+  const COMBO_PRICE = {{ sess.combo_price or 0 }};
+  const HOURLY_RATE = 30000;
+</script>
+<script src="{{ url_for('static', filename='js/session.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Trị — Bida Manager</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/glass.css') }}">
+</head>
+<body>
+<div class="admin-bg">
+  <!-- Animated blobs -->
+  <div class="admin-blob" style="top:10%;right:5%;width:380px;height:380px;background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(37,99,235,.1));animation-duration:10s;"></div>
+  <div class="admin-blob" style="bottom:15%;left:5%;width:300px;height:300px;background:linear-gradient(135deg,rgba(6,182,212,.1),rgba(79,70,229,.1));animation-duration:14s;animation-delay:3s;"></div>
+  <div class="admin-blob" style="top:50%;left:45%;width:250px;height:250px;background:linear-gradient(135deg,rgba(22,163,74,.08),rgba(37,99,235,.08));animation-duration:18s;animation-delay:6s;"></div>
+
+  <!-- Header -->
+  <header class="admin-header">
+    <div class="admin-logo-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+    </div>
+    <span class="admin-title">{{ cfg_shop_name }} — Quản Trị</span>
+    <div style="margin-left:auto;display:flex;gap:12px;align-items:center;">
+      <a href="{{ url_for('pages.dashboard') }}" class="btn btn-secondary btn-sm">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Bàn Bida
+      </a>
+      <div class="user-chip">
+        <div class="user-chip-avatar">{{ current_user.full_name[0] | upper if current_user and current_user.full_name else 'A' }}</div>
+        <span>{{ current_user.full_name if current_user else '' }}</span>
+        <span class="badge badge-admin" style="padding:2px 7px;font-size:10px;">Admin</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <div class="admin-tabs-list">
+    <button class="admin-tab-btn active" data-tab="tables" onclick="switchTab('tables',this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Bàn
+    </button>
+    <button class="admin-tab-btn" data-tab="menu" onclick="switchTab('menu',this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
+      Menu
+    </button>
+    <button class="admin-tab-btn" data-tab="combos" onclick="switchTab('combos',this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      Combo
+    </button>
+    <button class="admin-tab-btn" data-tab="staff" onclick="switchTab('staff',this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      Nhân Viên
+    </button>
+    <button class="admin-tab-btn" data-tab="report" onclick="switchTab('report',this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Báo Cáo
+    </button>
+    <button class="admin-tab-btn" data-tab="settings" onclick="switchTab('settings',this)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      Cài Đặt
+    </button>
+  </div>
+
+  <div class="admin-content">
+
+    <!-- Tables Tab -->
+    <div class="admin-content-card tab-content active" id="tab-tables">
+      <div class="flex justify-between items-center mb-4">
+        <div class="card-title">Quản lý Bàn</div>
+        <button class="btn btn-brand btn-sm" onclick="openOverlay('add-table-overlay')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Thêm Bàn
+        </button>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Tên</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        <tbody id="admin-tables-body">
+          {% for t in tables %}
+          <tr data-id="{{ t._id }}">
+            <td class="font-semi">{{ t.name }}</td>
+            <td>{{ 'VIP' if t.type == 'vip' else 'Thường' }}</td>
+            <td><span class="badge badge-{{ 'playing' if t.status == 'playing' else 'empty' }}">{{ t.status }}</span></td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-outline btn-xs" onclick="editTable('{{ t._id }}','{{ t.name }}','{{ t.type }}',{{ t.get('hourly_rate', 0) }},{{ t.get('special_hours', []) | tojson }})">Sửa</button>
+                <button class="btn btn-destructive btn-xs" onclick="delTable('{{ t._id }}')">Xoá</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Menu Tab -->
+    <div class="admin-content-card tab-content" id="tab-menu" style="display:none;">
+      <div class="flex justify-between items-center mb-4">
+        <div class="card-title">Quản lý Menu</div>
+        <button class="btn btn-brand btn-sm" onclick="openOverlay('add-menu-overlay')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Thêm Sản Phẩm
+        </button>
+      </div>
+      <table class="tbl">
+        <thead><tr><th style="width:60px;">Ảnh</th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Tồn kho</th><th>Thao tác</th></tr></thead>
+        <tbody id="admin-menu-body">
+          {% for item in menu %}
+          <tr data-id="{{ item._id }}">
+            <td>
+              {% if item.image_url %}
+              <img src="{{ item.image_url }}" style="width:44px;height:44px;border-radius:var(--r-md);object-fit:cover;border:1px solid var(--border);">
+              {% else %}
+              <div style="width:44px;height:44px;border-radius:var(--r-md);background:var(--secondary);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ring)" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="21 15 16 10 5 21"/></svg>
+              </div>
+              {% endif %}
+            </td>
+            <td class="font-semi">{{ item.name }}</td>
+            <td>{{ item.category }}</td>
+            <td>{{ '{:,.0f}'.format(item.price) }}đ</td>
+            <td>{{ item.stock }}</td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-outline btn-xs" onclick="editMenuItem('{{ item._id }}','{{ item.name }}','{{ item.category }}',{{ item.price }},'{{ item.sku or '' }}','{{ item.image_url or '' }}')">Sửa</button>
+                <button class="btn btn-destructive btn-xs" onclick="delMenuItem('{{ item._id }}')">Xoá</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Combos Tab -->
+    <div class="admin-content-card tab-content" id="tab-combos" style="display:none;">
+      <div class="flex justify-between items-center mb-4">
+        <div class="card-title">Quản lý Combo</div>
+        <button class="btn btn-brand btn-sm" onclick="openOverlay('add-combo-overlay')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Thêm Combo
+        </button>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Tên</th><th>Thời gian</th><th>Giá</th><th>Mô tả</th><th>Thao tác</th></tr></thead>
+        <tbody id="admin-combos-body">
+          {% for c in combos %}
+          <tr data-id="{{ c._id }}">
+            <td class="font-semi">{{ c.name }}</td>
+            <td>{{ c.duration }} phút</td>
+            <td>{{ '{:,.0f}'.format(c.price) }}đ</td>
+            <td class="text-muted">{{ c.description or '—' }}</td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-outline btn-xs" onclick="editCombo('{{ c._id }}','{{ c.name }}',{{ c.duration }},{{ c.price }},'{{ c.description or '' }}')">Sửa</button>
+                <button class="btn btn-destructive btn-xs" onclick="delCombo('{{ c._id }}')">Xoá</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Staff Tab -->
+    <div class="admin-content-card tab-content" id="tab-staff" style="display:none;">
+      <div class="flex justify-between items-center mb-4">
+        <div class="card-title">Quản lý Nhân Viên</div>
+        <button class="btn btn-brand btn-sm" onclick="openOverlay('add-staff-overlay')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Thêm Nhân Viên
+        </button>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Họ tên</th><th>Username</th><th>Vai trò</th><th>Hoa hồng</th><th>Thao tác</th></tr></thead>
+        <tbody id="admin-staff-body">
+          {% for s in staff_list %}
+          <tr data-id="{{ s._id }}">
+            <td class="font-semi">{{ s.full_name }}</td>
+            <td class="text-muted">{{ s.username }}</td>
+            <td><span class="badge {{ 'badge-admin' if s.role == 'admin' else 'badge-empty' }}">{{ s.role }}</span></td>
+            <td>{{ (s.commission_rate * 100) | int }}%</td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-outline btn-xs" onclick="editStaff('{{ s._id }}','{{ s.full_name }}','{{ s.username }}','{{ s.role }}',{{ s.commission_rate }})">Sửa</button>
+                <button class="btn btn-destructive btn-xs" onclick="delStaff('{{ s._id }}')">Xoá</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Report Tab -->
+    <div class="admin-content-card tab-content" id="tab-report" style="display:none;">
+      <!-- Date range controls -->
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+        <div class="card-title" style="margin:0;">Báo Cáo Tổng Hợp</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="filter-chips" id="ar-preset-chips">
+            <button class="filter-chip active" data-preset="today"     onclick="arSetPreset(this,'today')">Hôm nay</button>
+            <button class="filter-chip"        data-preset="yesterday" onclick="arSetPreset(this,'yesterday')">Hôm qua</button>
+            <button class="filter-chip"        data-preset="7days"     onclick="arSetPreset(this,'7days')">7 ngày</button>
+            <button class="filter-chip"        data-preset="30days"    onclick="arSetPreset(this,'30days')">30 ngày</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="date" id="ar-date-from" class="input" style="width:136px;height:34px;" oninput="arOnCustomDate()">
+            <span style="color:var(--muted-fg);font-size:13px;">đến</span>
+            <input type="date" id="ar-date-to"   class="input" style="width:136px;height:34px;" oninput="arOnCustomDate()">
+            <button class="btn btn-brand btn-sm" onclick="arApplyCustomDate()">Xem</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ▶ Chốt chu kỳ lương (luôn hiển thị ở mọi sub-tab Báo cáo) -->
+      <div class="card mb-4" style="border-left:4px solid var(--purple);">
+        <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 18px;">
+          <div>
+            <h3 class="card-title" style="display:flex;align-items:center;gap:8px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color:var(--purple);"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+              Chốt chu kỳ lương
+            </h3>
+            <div class="text-muted" style="font-size:12px;margin-top:2px;">Chu kỳ hiện tại bắt đầu từ: <span id="ar-period-start" style="font-weight:600;color:var(--fg);">Đang tải...</span></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px;">
+              <label style="color:var(--muted-fg);">Tự động ngày</label>
+              <input type="number" class="input" id="ar-auto-day" min="1" max="28" value="1" style="width:56px;height:30px;text-align:center;">
+              <label style="color:var(--muted-fg);">hàng tháng</label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <input type="checkbox" id="ar-auto-enabled"> Bật
+              </label>
+              <button class="btn btn-secondary btn-sm" onclick="arSavePeriodConfig()">Lưu</button>
+            </div>
+            <button class="btn btn-brand btn-sm" onclick="arClosePeriod()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Chốt chu kỳ ngay
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tabs -->
+      <div class="filter-chips mb-4" id="ar-tabs">
+        <button class="filter-chip active" onclick="arSwitchTab('overview',this)">Tổng quan</button>
+        <button class="filter-chip"        onclick="arSwitchTab('transactions',this)">Lịch sử giao dịch</button>
+        <button class="filter-chip"        onclick="arSwitchTab('shifts',this)">Báo cáo ca</button>
+        <button class="filter-chip"        onclick="arSwitchTab('hours',this)">Giờ làm việc</button>
+      </div>
+
+      <!-- Overview -->
+      <div id="ar-tab-overview">
+        <div class="stats-grid mb-4">
+          <div class="stat-card"><div class="stat-icon si-gold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><div class="stat-info"><div class="stat-label">Tổng doanh thu</div><div class="stat-value" id="ar-total">—</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></div><div class="stat-info"><div class="stat-label">Phiên bida</div><div class="stat-value" id="ar-sessions">—</div><div class="stat-note" id="ar-session-rev">—</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg></div><div class="stat-info"><div class="stat-label">Bán lẻ</div><div class="stat-value" id="ar-retail">—</div><div class="stat-note" id="ar-retail-rev">—</div></div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="card"><div class="card-header"><h3 class="card-title">Doanh thu theo bàn</h3></div><div class="card-body"><div id="ar-table-list"><p class="text-muted text-sm">Đang tải...</p></div></div></div>
+          <div class="card"><div class="card-header"><h3 class="card-title">Phương thức thanh toán</h3></div><div class="card-body"><div id="ar-payment-list"><p class="text-muted text-sm">Đang tải...</p></div></div></div>
+        </div>
+        <div class="card mt-4"><div class="card-header"><h3 class="card-title">Sản phẩm bán chạy</h3></div><div class="card-body" style="padding:0 20px 20px;"><div id="ar-top-items"><p class="text-muted text-sm" style="padding-top:12px;">Đang tải...</p></div></div></div>
+      </div>
+
+      <!-- Transactions -->
+      <div id="ar-tab-transactions" style="display:none;">
+        <div class="card"><div class="card-header" style="justify-content:space-between;"><h3 class="card-title">Lịch sử giao dịch</h3><span class="badge badge-empty" id="ar-txn-count">0 giao dịch</span></div>
+          <div class="card-body" style="padding:0;overflow-x:auto;">
+            <table class="tbl"><thead><tr><th>Thời gian</th><th>Loại</th><th>Mô tả</th><th>Thời lượng</th><th>Thanh toán</th><th>Nhân viên</th><th style="text-align:right;">Tổng</th></tr></thead>
+            <tbody id="ar-txn-body"><tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted-fg);">Đang tải...</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shifts -->
+      <div id="ar-tab-shifts" style="display:none;">
+        <!-- Shift Table -->
+        <div class="card"><div class="card-header" style="justify-content:space-between;"><h3 class="card-title">Lịch sử ca làm việc</h3><span class="badge badge-empty" id="ar-shift-count">0 ca</span></div>
+          <div class="card-body" style="padding:0;overflow-x:auto;">
+            <table class="tbl"><thead><tr><th>Nhân viên</th><th>Giờ vào</th><th>Giờ ra</th><th>Thời gian</th><th>Tiền đầu ca</th><th>Tiền cuối ca</th><th style="text-align:right;">Doanh thu ca</th><th>Trạng thái</th></tr></thead>
+            <tbody id="ar-shift-body"><tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted-fg);">Đang tải...</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hours -->
+      <div id="ar-tab-hours" style="display:none;">
+        <div class="card"><div class="card-header"><h3 class="card-title">Tổng giờ làm theo nhân viên</h3></div>
+          <div class="card-body" style="padding:0;">
+            <table class="tbl"><thead><tr><th>Nhân viên</th><th style="text-align:center;">Số ca</th><th style="text-align:center;">Tổng giờ làm</th><th style="text-align:right;">Doanh thu ghi nhận</th></tr></thead>
+            <tbody id="ar-hours-body"><tr><td colspan="4" style="text-align:center;padding:32px;color:var(--muted-fg);">Đang tải...</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div class="admin-content-card tab-content" id="tab-settings" style="display:none;">
+      <div class="card-title mb-4">Cài Đặt Cửa Hàng</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Tên cửa hàng</label>
+          <input class="input" id="as-shop-name" value="{{ cfg.get('shop_name','') }}" placeholder="Bida Manager">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Số điện thoại</label>
+          <input class="input" id="as-shop-phone" value="{{ cfg.get('shop_phone','') }}" placeholder="0909...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Địa chỉ</label>
+          <input class="input" id="as-shop-address" value="{{ cfg.get('shop_address','') }}" placeholder="...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giá thuê giờ (đ)</label>
+          <input class="input" id="as-hourly-rate" type="number" value="{{ cfg.get('hourly_rate','30000') }}">
+        </div>
+      </div>
+      <button class="btn btn-brand mt-4" onclick="saveAdminShop()">Lưu Cài Đặt</button>
+
+      <div style="height:1px;background:var(--border);margin:24px 0;"></div>
+
+      <div class="card-title mb-3">Cảnh Báo Tồn Kho</div>
+      <div class="text-sm text-muted mb-3">Khi tồn kho ≤ ngưỡng này, sản phẩm sẽ hiện ở "Cần nhập" và bật cảnh báo lúc nhân viên check-in.</div>
+      <div class="form-group" style="max-width:240px;">
+        <label class="form-label">Ngưỡng cảnh báo (≤ X)</label>
+        <input class="input" id="as-low-threshold" type="number" min="0" value="{{ cfg.get('low_stock_threshold', 5) }}" placeholder="5">
+      </div>
+      <button class="btn btn-brand mt-3" onclick="saveLowStockThreshold()">Lưu Ngưỡng</button>
+
+      <div style="height:1px;background:var(--border);margin:24px 0;"></div>
+
+      <div class="card-title mb-3">Quyền Nhân Viên</div>
+      <div class="text-sm text-muted mb-3">Bật/tắt quyền nhập–xuất kho cho tài khoản nhân viên. Admin luôn có cả 2 quyền.</div>
+      <div class="perm-rows">
+        <label class="perm-row">
+          <div>
+            <div class="perm-row-title">Cho phép nhân viên <strong>nhập kho</strong></div>
+            <div class="perm-row-sub">Hiển thị nút <kbd>+</kbd> và mục "Nhập" trong popup hàng loạt</div>
+          </div>
+          <input type="checkbox" class="perm-toggle" id="perm-inv-in" {% if cfg.get('staff_inv_in', True) %}checked{% endif %}>
+        </label>
+        <label class="perm-row">
+          <div>
+            <div class="perm-row-title">Cho phép nhân viên <strong>xuất kho</strong></div>
+            <div class="perm-row-sub">Hiển thị nút <kbd>−</kbd> và mục "Xuất" trong popup hàng loạt</div>
+          </div>
+          <input type="checkbox" class="perm-toggle" id="perm-inv-out" {% if cfg.get('staff_inv_out', True) %}checked{% endif %}>
+        </label>
+      </div>
+      <button class="btn btn-brand mt-3" onclick="savePermissions()">Lưu Quyền</button>
+    </div>
+
+  </div><!-- /admin-content -->
+</div><!-- /admin-bg -->
+
+<!-- Overlays -->
+
+<!-- Add/Edit Table -->
+<div class="overlay" id="add-table-overlay">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 class="modal-title" id="table-overlay-title">Thêm Bàn</h2>
+      <p style="color:var(--muted-fg);font-size:12px;margin-top:2px;">Nhập thông tin bàn bida mới và cấu hình giá giờ</p>
+      <button class="modal-close" onclick="closeOverlay('add-table-overlay')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="table-edit-id">
+      <div class="grid-2 mb-3">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Tên bàn</label>
+          <input class="input" id="table-name" placeholder="Bàn 1">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Loại</label>
+          <select class="select" id="table-type">
+            <option value="standard">Thường</option>
+            <option value="vip">VIP</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group mb-4">
+        <label class="form-label">Giá giờ mặc định (VNĐ)</label>
+        <input class="input" id="table-hourly-rate" type="number" placeholder="80000" value="80000">
+        <div style="color:var(--muted-fg);font-size:11px;margin-top:4px;">Áp dụng khi không có giờ đặc biệt nào khớp</div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <label class="form-label" style="margin:0;display:flex;align-items:center;gap:5px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Giờ đặc biệt
+          </label>
+          <button type="button" class="btn btn-ghost btn-xs" onclick="addSpecialHourRow()">+ Thêm khung giờ</button>
+        </div>
+        <div id="special-hours-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('add-table-overlay')">Hủy</button>
+      <button class="btn btn-brand" onclick="saveTable()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit MenuItem -->
+<div class="overlay" id="add-menu-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="menu-overlay-title">Thêm sản phẩm mới</h2>
+      <p style="color:var(--muted-fg);font-size:12px;margin-top:2px;" id="menu-overlay-sub">Điền thông tin sản phẩm mới</p>
+      <button class="modal-close" onclick="closeOverlay('add-menu-overlay')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="menu-edit-id">
+      <div class="form-group mb-3">
+        <label class="form-label">Tên sản phẩm <span style="color:var(--destructive)">*</span></label>
+        <input class="input" id="menu-name" placeholder="Ví dụ: Coca Cola">
+      </div>
+      <div class="form-group mb-3">
+        <label class="form-label">Danh mục <span style="color:var(--destructive)">*</span></label>
+        <select class="select" id="menu-category">
+          <option value="">Chọn danh mục</option>
+          <option value="Đồ uống">Đồ uống</option>
+          <option value="Đồ ăn">Đồ ăn</option>
+          <option value="Phụ kiện">Phụ kiện</option>
+          <option value="Khác">Khác</option>
+        </select>
+      </div>
+      <div class="form-group mb-3">
+        <label class="form-label">Giá (VNĐ) <span style="color:var(--destructive)">*</span></label>
+        <input class="input" id="menu-price" type="number" placeholder="15000">
+      </div>
+      <div class="form-group mb-3">
+        <label class="form-label">Mã SKU</label>
+        <input class="input" id="menu-sku" placeholder="SKU001">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hình ảnh</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input class="input" id="menu-image-url" placeholder="URL hình ảnh hoặc chọn từ thư viện" style="flex:1;">
+          <button type="button" onclick="openImagePicker(url => { document.getElementById('menu-image-url').value=url; })" style="height:40px;width:40px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--secondary);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;" title="Chọn từ thư viện">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('add-menu-overlay')">Hủy</button>
+      <button class="btn btn-brand" id="menu-save-btn" onclick="saveMenuItem()">Thêm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Image Picker Overlay -->
+<div class="overlay" id="image-picker-overlay" style="z-index:1100;">
+  <div class="modal modal-xl">
+    <div class="modal-header">
+      <h2 class="modal-title">Chọn Ảnh</h2>
+      <button class="modal-close" onclick="closeOverlay('image-picker-overlay')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body" style="padding-bottom:8px;">
+      <!-- Tabs -->
+      <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px;">
+        <button class="img-tab-btn" id="img-tab-album" onclick="switchImgTab('album',this)" style="padding:10px 20px;font-size:13px;font-weight:600;color:var(--muted-fg);border-bottom:2px solid transparent;margin-bottom:-2px;background:none;transition:all .15s;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;margin-right:5px;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>Album ảnh
+        </button>
+        <button class="img-tab-btn" id="img-tab-url" onclick="switchImgTab('url',this)" style="padding:10px 20px;font-size:13px;font-weight:600;color:var(--muted-fg);border-bottom:2px solid transparent;margin-bottom:-2px;background:none;transition:all .15s;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;margin-right:5px;"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Nhập URL
+        </button>
+      </div>
+
+      <!-- Album panel -->
+      <div id="img-panel-album">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+          <div class="search-bar" style="flex:1;margin:0;">
+            <svg class="search-bar-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="input" id="img-search" placeholder="Tìm kiếm hình ảnh..." oninput="filterAlbum()">
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="imgPickerImages=[];loadAlbum()" style="white-space:nowrap;">Tải lại</button>
+        </div>
+        <div id="img-album-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:400px;overflow-y:auto;padding:2px;">
+          <div class="text-muted text-sm text-center" style="padding:32px;grid-column:1/-1;">Đang tải...</div>
+        </div>
+      </div>
+
+      <!-- URL panel -->
+      <div id="img-panel-url" style="display:none;">
+        <div class="form-group mb-3">
+          <label class="form-label">URL ảnh</label>
+          <input class="input" id="img-url-input" placeholder="https://...">
+        </div>
+        <div id="img-url-preview" style="margin-bottom:12px;"></div>
+        <button class="btn btn-brand" onclick="confirmUrlImage()">Dùng ảnh này</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Combo -->
+<div class="overlay" id="add-combo-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="combo-overlay-title">Thêm Combo</h2>
+      <button class="modal-close" onclick="closeOverlay('add-combo-overlay')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="combo-edit-id">
+      <div class="form-group mb-3">
+        <label class="form-label">Tên combo</label>
+        <input class="input" id="combo-name" placeholder="Combo 2h">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Thời gian (phút)</label>
+          <input class="input" id="combo-duration" type="number" placeholder="120">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giá (đ)</label>
+          <input class="input" id="combo-price" type="number" placeholder="150000">
+        </div>
+      </div>
+      <div class="form-group mt-3">
+        <label class="form-label">Mô tả</label>
+        <input class="input" id="combo-desc" placeholder="Bao gồm...">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('add-combo-overlay')">Huỷ</button>
+      <button class="btn btn-brand" onclick="saveCombo()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Staff -->
+<div class="overlay" id="add-staff-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="staff-overlay-title">Thêm Nhân Viên</h2>
+      <button class="modal-close" onclick="closeOverlay('add-staff-overlay')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="staff-edit-id">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Họ tên</label>
+          <input class="input" id="staff-fullname" placeholder="Nguyễn Văn A">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input class="input" id="staff-username" placeholder="nv01">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mật khẩu</label>
+          <input class="input" type="password" id="staff-password" placeholder="Để trống nếu không đổi">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vai trò</label>
+          <select class="select" id="staff-role">
+            <option value="staff">Nhân viên</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group mt-3">
+        <label class="form-label">Tỷ lệ hoa hồng (%)</label>
+        <input class="input" id="staff-commission" type="number" placeholder="5" min="0" max="100" value="0">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('add-staff-overlay')">Huỷ</button>
+      <button class="btn btn-brand" onclick="saveStaff()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

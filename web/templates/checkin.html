@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check-in — {{ cfg_shop_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/glass.css') }}">
+  <script>
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');
+  </script>
+</head>
+<body class="is-booting">
+
+<!-- Splash overlay -->
+<div class="splash" id="splash">
+  <div class="splash-logo">
+    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+  </div>
+  <div class="splash-name">{{ cfg_shop_name }}</div>
+  <div class="splash-spinner"></div>
+</div>
+
+<div class="login-bg">
+  <!-- Aurora background -->
+  <div class="aurora aurora-1"></div>
+  <div class="aurora aurora-2"></div>
+  <div class="aurora aurora-3"></div>
+  <div class="login-grid"></div>
+  <div class="login-particles">
+    <span style="--x:12%;--d:11s;--s:.7;"></span>
+    <span style="--x:28%;--d:14s;--s:.5;--del:2s;"></span>
+    <span style="--x:46%;--d:9s;--s:.9;--del:1s;"></span>
+    <span style="--x:62%;--d:13s;--s:.6;--del:3s;"></span>
+    <span style="--x:78%;--d:10s;--s:.8;--del:4s;"></span>
+    <span style="--x:91%;--d:12s;--s:.5;--del:1.5s;"></span>
+  </div>
+
+  <div class="login-card ci-card-v2" id="login-card">
+    <div class="login-logo">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+      <div class="login-logo-halo"></div>
+    </div>
+
+    <h1 class="login-title">{{ cfg_shop_name }}</h1>
+    <p class="login-subtitle">Xin chào, <strong style="color:var(--purple);">{{ current_user.full_name }}</strong></p>
+
+    {% if active_shift %}
+    <!-- ─── Active shift detected ─── -->
+    <div class="ci-state-icon is-warn login-field" style="--i:1;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <div class="ci-state-icon-pulse"></div>
+    </div>
+    <div class="ci-state-title login-field" style="--i:2;">Ca làm việc đang mở</div>
+    <div class="ci-state-sub login-field" style="--i:3;">Phát hiện ca chưa được kết thúc</div>
+
+    <div class="ci-shift-box login-field" style="--i:4;">
+      <div class="ci-shift-row">
+        <span class="ci-shift-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Bắt đầu lúc
+        </span>
+        <span class="ci-shift-val">{{ checkin_str }}</span>
+      </div>
+      <div class="ci-shift-row">
+        <span class="ci-shift-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          Đã chạy
+        </span>
+        <span class="ci-shift-val is-running" id="ci-duration">—</span>
+      </div>
+      <div class="ci-shift-divider"></div>
+      <div class="ci-shift-hint">Bạn có thể tiếp tục ca cũ, hoặc kết thúc để bắt đầu ca mới.</div>
+    </div>
+
+    <div class="ci-actions login-field" style="--i:5;">
+      <button class="btn btn-brand btn-full login-btn" onclick="continueShift()">
+        <span class="login-btn-shine"></span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Tiếp tục ca này
+      </button>
+      <button class="btn btn-secondary btn-full" onclick="closeOldShift()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        Kết thúc ca cũ &amp; bắt đầu ca mới
+      </button>
+    </div>
+
+    <div id="close-form" class="ci-close-form" style="display:none;">
+      <div class="ci-close-title">Tổng kết ca cũ</div>
+
+      <div class="ci-shift-box" style="margin-bottom:14px;">
+        <div class="ci-shift-row">
+          <span class="ci-shift-label">Tiền mặt đầu ca</span>
+          <span class="ci-shift-val" id="cf-cash-start">—</span>
+        </div>
+        <div class="ci-shift-row">
+          <span class="ci-shift-label"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);"></span> Tiền mặt thu trong ca</span>
+          <span class="ci-shift-val" id="cf-cash-rev" style="color:var(--green);">Đang tải...</span>
+        </div>
+        <div class="ci-shift-row">
+          <span class="ci-shift-label"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--blue);"></span> Chuyển khoản</span>
+          <span class="ci-shift-val" id="cf-transfer" style="color:var(--blue);">Đang tải...</span>
+        </div>
+        <div class="ci-shift-divider"></div>
+        <div class="ci-shift-row">
+          <span class="ci-shift-label" style="font-weight:700;color:var(--fg);">Tổng doanh thu</span>
+          <span class="ci-shift-val" id="cf-total" style="color:var(--purple);font-size:14px;">—</span>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:8px;">
+        <label class="form-label">Tiền mặt thực thu trong ca (VNĐ)</label>
+        <div class="text-sm text-muted" style="margin:4px 0 6px;">Hệ thống ghi nhận: <strong id="cf-expected">—</strong></div>
+        <input class="input money-input" type="text" id="old-cash-end" placeholder="0đ" value="0" inputmode="numeric" autocomplete="off">
+        <div id="cf-diff-row" class="diff-row-mini" style="display:none;">
+          <span id="cf-diff-label"></span>
+          <span id="cf-diff-val"></span>
+        </div>
+      </div>
+
+      <div class="form-group" id="cf-reason-wrap" style="display:none;margin-bottom:10px;">
+        <label class="form-label" style="color:var(--err);">Lý do thiếu tiền <span style="font-weight:400;">(bắt buộc)</span></label>
+        <textarea class="input" id="cf-reason" rows="2" placeholder="khách đổi tiền bank lấy tiền mặt 500k, chi tạm ứng 20k..."></textarea>
+      </div>
+
+      <button class="btn btn-destructive btn-full mt-3" onclick="confirmCloseOld()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Xác nhận kết thúc ca cũ
+      </button>
+    </div>
+
+    {% else %}
+    <!-- ─── Fresh check-in ─── -->
+    <div class="ci-state-icon is-primary login-field" style="--i:1;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+    </div>
+    <div class="ci-state-title login-field" style="--i:2;">Bắt đầu ca làm việc</div>
+    <div class="ci-state-sub login-field" style="--i:3;">Nhập tiền mặt đầu ca để check-in</div>
+
+    <div class="form-group mb-4 login-field" style="--i:4;">
+      <label class="form-label">Tiền mặt đầu ca (VNĐ)</label>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+        <input class="input money-input" type="text" id="cash-start" placeholder="0đ" value="500000" inputmode="numeric" autocomplete="off">
+      </div>
+    </div>
+    <button class="btn btn-brand btn-full login-btn login-field" style="--i:5;" onclick="doCheckin()">
+      <span class="login-btn-shine"></span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      Check-in — Bắt đầu ca
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+  // Wrap in IIFE — Turbo re-executes <script> on each visit, top-level `const`
+  // would throw "Identifier already declared" the 2nd time.
+  (function() {
+    const splash = document.getElementById('splash');
+    if (splash) {
+      setTimeout(() => {
+        splash.classList.add('is-hiding');
+        setTimeout(() => splash.remove(), 600);
+      }, 900);
+    }
+    requestAnimationFrame(() => setTimeout(() => document.body.classList.remove('is-booting'), 50));
+
+    // ─── Money input formatter ─────────────────────────────────────────────
+    const _moneyRaw = (el) => parseInt(el.dataset.raw || '0', 10) || 0;
+    const _moneyFmt = (n)  => (n || 0).toLocaleString('vi-VN') + 'đ';
+    function _bindMoneyInput(el) {
+      if (!el || el._moneyBound) return;
+      el._moneyBound = true;
+      const sync = () => {
+        const digits = (el.value.match(/\d+/g) || []).join('');
+        const n = parseInt(digits || '0', 10);
+        el.dataset.raw = n;
+        const newVal = digits ? _moneyFmt(n) : '';
+        if (el.value !== newVal) {
+          el.value = newVal;
+          const pos = Math.max(0, newVal.length - 1);
+          try { el.setSelectionRange(pos, pos); } catch {}
+        }
+      };
+      el.addEventListener('input', sync);
+      el.addEventListener('focus', () => {
+        setTimeout(() => {
+          const pos = Math.max(0, el.value.length - 1);
+          try { el.setSelectionRange(pos, pos); } catch {}
+        }, 0);
+      });
+      sync();
+    }
+    document.querySelectorAll('.money-input').forEach(_bindMoneyInput);
+
+    {% if active_shift and active_shift.get('checkin_at') %}
+    const checkinIso = "{{ active_shift['checkin_at'].strftime('%Y-%m-%dT%H:%M:%S+00:00') }}";
+    function tickDuration() {
+      const now = new Date();
+      const ci  = new Date(checkinIso);
+      const sec = Math.max(0, Math.floor((now - ci) / 1000));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const el = document.getElementById('ci-duration');
+      if (!el) return;
+      el.textContent = h > 0
+        ? `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`
+        : `${m}m ${String(s).padStart(2,'0')}s`;
+    }
+    tickDuration();
+    if (typeof pageInterval === 'function') pageInterval(tickDuration, 1000);
+    else setInterval(tickDuration, 1000);
+    {% endif %}
+
+    // After successful check-in: peek low-stock list and show warning popup if any
+    async function _showLowStockThenGo(target) {
+      try {
+        const res = await GET('/api/inventory/low-stock');
+        const items = (res.ok && res.data && res.data.items) || [];
+        if (!items.length) { window.location.href = target; return; }
+        _renderLowStockPopup(items, res.data.threshold || 5, target);
+      } catch { window.location.href = target; }
+    }
+
+    function _renderLowStockPopup(items, threshold, target) {
+      const wrap = document.createElement('div');
+      wrap.className = 'ls-overlay';
+      wrap.innerHTML = `
+        <div class="ls-modal">
+          <div class="ls-modal-head">
+            <div class="ls-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <div>
+              <div class="ls-title">Sản phẩm sắp hết hàng</div>
+              <div class="ls-sub">Có <strong>${items.length}</strong> sản phẩm còn ≤ ${threshold} đơn vị — cần báo quản lý nhập thêm</div>
+            </div>
+          </div>
+          <div class="ls-list">
+            ${items.map(i => `
+              <div class="ls-row">
+                <div class="ls-row-thumb">
+                  ${i.image_url
+                    ? `<img src="${i.image_url}" alt="" onerror="this.remove()">`
+                    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`}
+                </div>
+                <div class="ls-row-info">
+                  <div class="ls-row-name">${i.name}</div>
+                  <div class="ls-row-cat">${i.category || ''}</div>
+                </div>
+                <div class="ls-row-stock ${i.stock === 0 ? 'is-out' : ''}">${i.stock} <span>còn</span></div>
+              </div>`).join('')}
+          </div>
+          <div class="ls-foot">
+            <button class="btn btn-brand" id="ls-ok-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              OK — Vào ca làm việc
+            </button>
+          </div>
+        </div>`;
+      document.body.appendChild(wrap);
+      requestAnimationFrame(() => wrap.classList.add('is-open'));
+      wrap.querySelector('#ls-ok-btn').addEventListener('click', () => { window.location.href = target; });
+    }
+
+    async function doCheckin() {
+      const btn = event.currentTarget;
+      btn.classList.add('is-loading'); btn.disabled = true;
+      const cash = _moneyRaw(document.getElementById('cash-start'));
+      const res = await POST('/api/shift/checkin', { cash_start: cash });
+      if (res.ok) { _showLowStockThenGo('/dashboard'); }
+      else { btn.classList.remove('is-loading'); btn.disabled = false; Toast.err(res.error || 'Lỗi check-in'); }
+    }
+
+    function continueShift() {
+      const btn = event.currentTarget;
+      btn.classList.add('is-loading'); btn.disabled = true;
+      _showLowStockThenGo('/dashboard');
+    }
+
+    {% if active_shift %}
+    const oldCashStart = {{ active_shift.get('cash_start', 0) }};
+    let   oldExpected  = oldCashStart;
+    {% else %}
+    const oldCashStart = 0;
+    let   oldExpected  = 0;
+    {% endif %}
+
+    async function closeOldShift() {
+      const form = document.getElementById('close-form');
+      form.style.display = 'block';
+      // Show cash_start immediately
+      const cs = document.getElementById('cf-cash-start');
+      if (cs) cs.textContent = _moneyFmt(oldCashStart);
+      // Load summary then prefill expected cash + cash-end (expected = cash_revenue only)
+      try {
+        const res = await GET('/api/shift/summary');
+        if (res.ok) {
+          const d = res.data;
+          document.getElementById('cf-cash-rev').textContent  = _moneyFmt(d.cash_revenue);
+          document.getElementById('cf-transfer').textContent  = _moneyFmt(d.transfer_revenue);
+          document.getElementById('cf-total').textContent     = _moneyFmt(d.revenue);
+          oldExpected = d.cash_revenue || 0;
+          document.getElementById('cf-expected').textContent  = _moneyFmt(oldExpected);
+          const inp = document.getElementById('old-cash-end');
+          inp.value = oldExpected;
+          inp.dispatchEvent(new Event('input'));   // format + recalc
+        }
+      } catch {}
+      document.getElementById('old-cash-end').focus();
+    }
+
+    function _recalcCloseDiff() {
+      const cashEnd = _moneyRaw(document.getElementById('old-cash-end'));
+      const diff    = cashEnd - oldExpected;   // <0 = thiếu, >0 = dư
+      const row     = document.getElementById('cf-diff-row');
+      const lbl     = document.getElementById('cf-diff-label');
+      const val     = document.getElementById('cf-diff-val');
+      const reason  = document.getElementById('cf-reason-wrap');
+      if (!row) return;
+      row.style.display = '';
+      row.classList.remove('is-short', 'is-over', 'is-ok');
+      if (diff < 0) {
+        row.classList.add('is-short');
+        lbl.textContent = 'Thiếu'; val.textContent = '−' + _moneyFmt(Math.abs(diff));
+        reason.style.display = '';
+      } else if (diff > 0) {
+        row.classList.add('is-over');
+        lbl.textContent = 'Dư'; val.textContent = '+' + _moneyFmt(diff);
+        reason.style.display = 'none';
+      } else {
+        row.classList.add('is-ok');
+        lbl.textContent = 'Khớp'; val.textContent = _moneyFmt(0);
+        reason.style.display = 'none';
+      }
+    }
+    // Re-run diff calc on every input change of cash-end
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'old-cash-end') _recalcCloseDiff();
+    });
+
+    async function confirmCloseOld() {
+      const btn = event.currentTarget;
+      const cash   = _moneyRaw(document.getElementById('old-cash-end'));
+      const reason = document.getElementById('cf-reason').value.trim();
+      if (cash < oldExpected && !reason) {
+        Toast.warn('Tiền mặt thiếu — vui lòng nhập lý do');
+        document.getElementById('cf-reason').focus();
+        return;
+      }
+      btn.classList.add('is-loading'); btn.disabled = true;
+      const res = await POST('/api/shift/checkout', { cash_end: cash, shortage_reason: reason });
+      if (res.ok) { window.location.reload(); }
+      else { btn.classList.remove('is-loading'); btn.disabled = false; Toast.err(res.error || 'Lỗi kết thúc ca'); }
+    }
+
+    // Expose for inline onclick handlers
+    window.doCheckin       = doCheckin;
+    window.continueShift   = continueShift;
+    window.closeOldShift   = closeOldShift;
+    window.confirmCloseOld = confirmCloseOld;
+  })();
+</script>
+</body>
+</html>

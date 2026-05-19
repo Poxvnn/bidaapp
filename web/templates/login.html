@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng Nhập — {{ cfg_shop_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/glass.css') }}">
+  <script>
+    // Splash boot — body gets `is-booting` until first paint completes
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');
+  </script>
+</head>
+<body class="is-booting">
+
+<!-- Splash overlay (sits above everything for the first ~900ms) -->
+<div class="splash" id="splash">
+  <div class="splash-logo">
+    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+  </div>
+  <div class="splash-name">{{ cfg_shop_name }}</div>
+  <div class="splash-spinner"></div>
+</div>
+
+<div class="login-bg">
+  <!-- Animated aurora layers -->
+  <div class="aurora aurora-1"></div>
+  <div class="aurora aurora-2"></div>
+  <div class="aurora aurora-3"></div>
+
+  <!-- Subtle grid -->
+  <div class="login-grid"></div>
+
+  <!-- Floating particles -->
+  <div class="login-particles">
+    <span style="--x:12%;--d:11s;--s:.7;"></span>
+    <span style="--x:28%;--d:14s;--s:.5;--del:2s;"></span>
+    <span style="--x:46%;--d:9s;--s:.9;--del:1s;"></span>
+    <span style="--x:62%;--d:13s;--s:.6;--del:3s;"></span>
+    <span style="--x:78%;--d:10s;--s:.8;--del:4s;"></span>
+    <span style="--x:91%;--d:12s;--s:.5;--del:1.5s;"></span>
+  </div>
+
+  <div class="login-card" id="login-card">
+    <div class="login-logo">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+      <div class="login-logo-halo"></div>
+    </div>
+
+    <h1 class="login-title">{{ cfg_shop_name }}</h1>
+    <p class="login-subtitle">Quản lý bàn bida thông minh</p>
+
+    {% if error %}
+    <div class="login-error">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('pages.login') }}" id="login-form">
+      <div class="form-group mb-4 login-field" style="--i:1;">
+        <label class="form-label" for="username">Tên đăng nhập</label>
+        <div class="input-icon-wrap">
+          <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <input class="input" id="username" name="username" type="text" placeholder="Nhập tên đăng nhập" required autofocus autocomplete="username">
+        </div>
+      </div>
+
+      <div class="form-group mb-4 login-field" style="--i:2;">
+        <label class="form-label" for="password">Mật khẩu</label>
+        <div class="input-icon-wrap">
+          <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          <input class="input" id="password" name="password" type="password" placeholder="Nhập mật khẩu" required autocomplete="current-password">
+          <button type="button" class="input-eye" id="toggle-pw" aria-label="Hiện mật khẩu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-brand btn-full btn-lg login-btn login-field" style="--i:3;">
+        <span class="login-btn-shine"></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        Đăng Nhập
+      </button>
+    </form>
+
+    <div class="login-foot login-field" style="--i:4;">v1.0 · © {{ cfg_shop_name }}</div>
+  </div>
+</div>
+
+<script>
+  // Drive the splash → login transition
+  (function() {
+    const splash = document.getElementById('splash');
+    // Hide splash after a beat so users see the brand
+    setTimeout(() => {
+      splash.classList.add('is-hiding');
+      setTimeout(() => splash.remove(), 600);
+    }, 900);
+    // Mark body as booted so login-card and fields trigger their entrance
+    requestAnimationFrame(() => {
+      setTimeout(() => document.body.classList.remove('is-booting'), 50);
+    });
+  })();
+
+  // Password reveal toggle
+  document.getElementById('toggle-pw').addEventListener('click', function() {
+    const pw = document.getElementById('password');
+    const isHidden = pw.type === 'password';
+    pw.type = isHidden ? 'text' : 'password';
+    this.classList.toggle('is-active', isHidden);
+  });
+
+  // Loading state on submit (prevents double-click)
+  document.getElementById('login-form').addEventListener('submit', function() {
+    const btn = this.querySelector('button[type="submit"]');
+    btn.classList.add('is-loading');
+    btn.disabled = true;
+  });
+</script>
+</body>
+</html>
