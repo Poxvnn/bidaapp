@@ -1,3 +1,6 @@
+// IIFE — top-level let/const would throw "already declared" on Turbo re-execute
+// (base.html sets turbo-cache-control:no-cache, so this script re-runs every visit)
+(function () {
 /* ─── Date range state ────────────────────────────────────────────────────── */
 let currentPreset = 'today';
 let customStart   = null;
@@ -330,6 +333,13 @@ function showTxnDetail(idx) {
 }
 
 /* ─── Init ───────────────────────────────────────────────────────────────── */
+// Expose for inline onclick / oninput handlers in report.html
+window.setPreset       = setPreset;
+window.onCustomDate    = onCustomDate;
+window.applyCustomDate = applyCustomDate;
+window.switchTab       = switchTab;
+window.showTxnDetail   = showTxnDetail;
+
 pageReady(() => {
   const fromEl = document.getElementById('date-from');
   if (!fromEl) return;
@@ -338,3 +348,4 @@ pageReady(() => {
   document.getElementById('date-to').value = toDateInput(new Date(end.getTime() - 1));
   loadOverview();
 });
+})();
