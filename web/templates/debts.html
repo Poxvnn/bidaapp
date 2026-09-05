@@ -29,6 +29,16 @@
   </div>
 </div>
 
+<!-- Top debtors (above the list) -->
+<div id="top-debtors-section" style="display:none;margin-bottom:20px;">
+  <div class="section-title" style="margin-bottom:10px;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    Top Con Nợ
+    <span class="text-muted" style="font-weight:400;font-size:12px;margin-left:6px;">— nhấn để thanh toán</span>
+  </div>
+  <div id="top-debtors" class="top-debtors-grid"></div>
+</div>
+
 <!-- Filter -->
 <div class="flex gap-3 items-center mb-4">
   <div class="filter-chips">
@@ -58,15 +68,6 @@
       </tbody>
     </table>
   </div>
-</div>
-
-<!-- Top debtors -->
-<div class="mt-4" id="top-debtors-section" style="display:none;">
-  <div class="section-title">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-    Top Con Nợ
-  </div>
-  <div id="top-debtors" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
 </div>
 
 <!-- Add Debt Overlay -->
@@ -105,38 +106,62 @@
 
 <!-- Pay Debt Overlay -->
 <div class="overlay" id="pay-debt-overlay">
-  <div class="modal">
-    <div class="modal-header">
-      <h2 class="modal-title">Thanh Toán Nợ</h2>
-      <button class="modal-close" onclick="closeOverlay('pay-debt-overlay')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <div class="modal-body">
-      <div style="background:var(--secondary);border-radius:var(--r-lg);padding:14px;margin-bottom:16px;">
-        <div class="font-semi" id="pay-customer-name">—</div>
-        <div class="flex justify-between mt-2 text-sm">
-          <span class="text-muted">Còn lại</span>
-          <span class="font-bold text-err" id="pay-remaining">0đ</span>
+  <div class="modal pay-modal">
+    <button class="modal-close" style="position:absolute;top:14px;right:14px;" onclick="closeOverlay('pay-debt-overlay')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+
+    <!-- Customer hero -->
+    <div class="pay-hero">
+      <div class="pay-avatar" id="pay-avatar">?</div>
+      <div class="pay-hero-name" id="pay-customer-name">—</div>
+      <div class="pay-hero-phone" id="pay-customer-phone">—</div>
+
+      <!-- Progress bar -->
+      <div class="pay-progress-wrap">
+        <div class="debt-progress pay-progress-bar-track">
+          <div class="debt-progress-bar" id="pay-progress-bar" style="width:0%"></div>
+        </div>
+        <div class="pay-progress-labels">
+          <span>Đã trả <b id="pay-paid-display" class="text-ok">0đ</b></span>
+          <span>Tổng <b id="pay-total-display">0đ</b></span>
         </div>
       </div>
+    </div>
+
+    <!-- Remaining -->
+    <div class="pay-remaining-hero">
+      <div class="pay-remaining-label">Còn lại cần trả</div>
+      <div class="pay-remaining-amount" id="pay-remaining">0đ</div>
+    </div>
+
+    <!-- Form -->
+    <div class="pay-body">
       <div class="form-group mb-3">
         <label class="form-label">Số tiền thanh toán</label>
-        <input class="input" id="pay-amount" type="number" placeholder="Nhập số tiền">
+        <input class="input pay-amount-input" id="pay-amount" type="number" placeholder="Nhập số tiền">
+        <div class="pay-quick-btns">
+          <button class="pay-quick-btn" onclick="setPayAmount(1)">Trả hết</button>
+          <button class="pay-quick-btn" onclick="setPayAmount(0.75)">75%</button>
+          <button class="pay-quick-btn" onclick="setPayAmount(0.5)">50%</button>
+          <button class="pay-quick-btn" onclick="setPayAmount(0.25)">25%</button>
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Ghi chú</label>
-        <input class="input" id="pay-note" placeholder="Thanh toán ngày...">
+        <input class="input" id="pay-note" placeholder="Ví dụ: Thanh toán ngày...">
       </div>
-      <input type="hidden" id="pay-debt-id">
     </div>
-    <div class="modal-footer">
+
+    <div class="pay-footer">
       <button class="btn btn-secondary" onclick="closeOverlay('pay-debt-overlay')">Huỷ</button>
-      <button class="btn btn-ok" onclick="payDebt()">
+      <button class="btn btn-ok pay-confirm-btn" onclick="payDebt()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-        Thanh Toán
+        Xác nhận thanh toán
       </button>
     </div>
+
+    <input type="hidden" id="pay-debt-id">
   </div>
 </div>
 {% endblock %}

@@ -8,8 +8,9 @@ class MenuItemModel:
     def __init__(self):
         self.col = DatabaseConnection.get_instance().db[self.COLLECTION]
 
-    def get_all(self):
-        return list(self.col.find().sort('category', 1))
+    def get_all(self, shop_id=None):
+        q = {'shop_id': shop_id} if shop_id else {}
+        return list(self.col.find(q).sort('category', 1))
 
     def get_by_id(self, id):
         return self.col.find_one({'_id': ObjectId(id)})
@@ -20,7 +21,7 @@ class MenuItemModel:
     def get_categories(self):
         return self.col.distinct('category')
 
-    def create(self, name, price, category, stock=0, image_url='', sku=''):
+    def create(self, name, price, category, stock=0, image_url='', sku='', shop_id=None):
         doc = {
             'name': name,
             'price': int(price),
@@ -28,6 +29,7 @@ class MenuItemModel:
             'stock': int(stock),
             'image_url': image_url,
             'sku': sku,
+            'shop_id': shop_id,
         }
         result = self.col.insert_one(doc)
         return str(result.inserted_id)

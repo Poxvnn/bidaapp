@@ -1,9 +1,17 @@
 let currentFilter = 'unpaid';
+let _topDebtorsAll = [];
+let _topExpanded = false;
+let _payRemaining = 0;
+const MAX_TOP_VISIBLE = 4;
 
 async function loadDebts(status) {
   currentFilter = status;
   const res = await GET(`/api/debts?status=${status}`);
-  if (!res.ok) return;
+  if (!res.ok) {
+    document.getElementById('debt-table-body').innerHTML =
+      '<tr><td colspan="8" class="text-center text-muted" style="padding:32px;">Lỗi tải dữ liệu</td></tr>';
+    return;
+  }
   renderDebts(res.data);
 }
 
@@ -13,13 +21,12 @@ function renderDebts(debts) {
     tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted" style="padding:32px;">Không có dữ liệu</td></tr>';
     return;
   }
-
   tbody.innerHTML = debts.map(d => {
     const pct = d.amount > 0 ? Math.round(d.paid / d.amount * 100) : 0;
     const statusBadge = { unpaid: 'badge-err', partial: 'badge-partial', paid: 'badge-ok' }[d.status] || 'badge-empty';
     const statusText  = { unpaid: 'Chưa trả', partial: 'Trả một phần', paid: 'Đã trả' }[d.status] || d.status;
-
     const sub = [d.note, d.created_by_name ? `NV: ${d.created_by_name}` : ''].filter(Boolean).join(' · ');
+    const payArgs = `'${d._id}','${esc(d.customer_name)}','${esc(d.phone||'')}',${d.remaining},${d.amount},${d.paid||0}`;
     return `<tr>
       <td class="font-semi">
         ${d.customer_name}
@@ -36,13 +43,15 @@ function renderDebts(debts) {
       </td>
       <td>
         <div style="display:flex;gap:6px;">
-          ${d.status !== 'paid' ? `<button class="btn btn-ok btn-xs" onclick="openPay('${d._id}','${d.customer_name}',${d.remaining})">Trả</button>` : ''}
+          ${d.status !== 'paid' ? `<button class="btn btn-ok btn-xs" onclick="openPay(${payArgs})">Trả</button>` : ''}
           <button class="btn btn-destructive btn-xs" onclick="deleteDebt('${d._id}')">Xoá</button>
         </div>
       </td>
     </tr>`;
   }).join('');
 }
+
+function esc(s) { return String(s).replace(/'/g, "\\'"); }
 
 async function loadStats() {
   const res = await GET('/api/debts/stats');
@@ -52,17 +61,64 @@ async function loadStats() {
   document.getElementById('st-unpaid').textContent = s.count_unpaid + s.count_partial;
   document.getElementById('st-paid-total').textContent = fmtCurrency(s.total_paid);
 
-  const top = res.data.top;
-  if (top && top.length) {
-    document.getElementById('top-debtors-section').style.display = '';
-    document.getElementById('top-debtors').innerHTML = top.map(d => `
-      <div class="card" style="padding:14px;">
-        <div class="font-semi">${d.customer_name}</div>
-        <div class="text-sm text-muted">${d.phone || '—'}</div>
-        <div class="text-err font-bold" style="font-size:16px;margin-top:6px;">${fmtCurrency(d.remaining)}</div>
+  const top = res.data.top || [];
+  renderTopDebtors(top);
+}
+
+function renderTopDebtors(top) {
+  _topDebtorsAll = top;
+  _topExpanded = false;
+  _drawTopDebtors();
+}
+
+function _drawTopDebtors() {
+  const section = document.getElementById('top-debtors-section');
+  const container = document.getElementById('top-debtors');
+  if (!_topDebtorsAll.length) { section.style.display = 'none'; return; }
+  section.style.display = '';
+
+  const visible = _topExpanded ? _topDebtorsAll : _topDebtorsAll.slice(0, MAX_TOP_VISIBLE);
+  const overflow = _topDebtorsAll.length - MAX_TOP_VISIBLE;
+
+  const cards = visible.map((d, i) => {
+    const initials = (d.customer_name || '?').trim()[0].toUpperCase();
+    const pct = d.amount > 0 ? Math.round((d.paid || 0) / d.amount * 100) : 0;
+    const payArgs = `'${d._id}','${esc(d.customer_name)}','${esc(d.phone||'')}',${d.remaining},${d.amount},${d.paid||0}`;
+    return `<div class="top-debtor-card" onclick="openPay(${payArgs})" title="Nhấn để thanh toán">
+      <div class="debtor-avatar" style="--av-hue:${(initials.charCodeAt(0) * 37) % 360}deg">${initials}</div>
+      <div class="debtor-info">
+        <div class="debtor-name">${d.customer_name}</div>
+        <div class="debtor-phone">${d.phone || '—'}</div>
+        <div class="debtor-mini-bar"><div class="debtor-mini-fill" style="width:${pct}%"></div></div>
       </div>
-    `).join('');
+      <div class="debtor-amount">${fmtCurrency(d.remaining)}</div>
+    </div>`;
+  }).join('');
+
+  let extra = '';
+  if (!_topExpanded && overflow > 0) {
+    extra = `<div class="top-debtor-card top-debtor-more" onclick="toggleTopExpand()">
+      <div class="debtor-avatar debtor-expand-av">+${overflow}</div>
+      <div class="debtor-info">
+        <div class="debtor-name">Xem thêm</div>
+        <div class="debtor-phone">${overflow} người nữa</div>
+      </div>
+    </div>`;
+  } else if (_topExpanded && _topDebtorsAll.length > MAX_TOP_VISIBLE) {
+    extra = `<div class="top-debtor-card top-debtor-more" onclick="toggleTopExpand()">
+      <div class="debtor-avatar debtor-expand-av" style="font-size:18px;">↑</div>
+      <div class="debtor-info">
+        <div class="debtor-name">Thu gọn</div>
+        <div class="debtor-phone"></div>
+      </div>
+    </div>`;
   }
+  container.innerHTML = cards + extra;
+}
+
+function toggleTopExpand() {
+  _topExpanded = !_topExpanded;
+  _drawTopDebtors();
 }
 
 function setActiveFilter(btn) {
@@ -75,10 +131,8 @@ async function addDebt() {
   const phone = document.getElementById('new-debt-phone').value.trim();
   const amount = parseInt(document.getElementById('new-debt-amount').value);
   const note = document.getElementById('new-debt-note').value.trim();
-
   if (!name) { Toast.warn('Vui lòng nhập tên khách hàng'); return; }
   if (!amount || amount < 1000) { Toast.warn('Số tiền không hợp lệ'); return; }
-
   const res = await POST('/api/debts', { customer_name: name, phone, amount, note });
   if (res.ok) {
     Toast.ok('Đã thêm nợ');
@@ -94,22 +148,35 @@ async function addDebt() {
   }
 }
 
-function openPay(id, name, remaining) {
+function openPay(id, name, phone, remaining, amount, paid) {
+  _payRemaining = remaining;
   document.getElementById('pay-debt-id').value = id;
-  document.getElementById('pay-customer-name').textContent = name;
+  const initials = (name || '?').trim()[0].toUpperCase();
+  const av = document.getElementById('pay-avatar');
+  av.textContent = initials;
+  av.style.setProperty('--av-hue', (initials.charCodeAt(0) * 37) % 360 + 'deg');
+  document.getElementById('pay-customer-name').textContent = name || '—';
+  document.getElementById('pay-customer-phone').textContent = phone || '—';
   document.getElementById('pay-remaining').textContent = fmtCurrency(remaining);
+  const pct = amount > 0 ? Math.round((paid || 0) / amount * 100) : 0;
+  document.getElementById('pay-progress-bar').style.width = pct + '%';
+  document.getElementById('pay-paid-display').textContent = fmtCurrency(paid || 0);
+  document.getElementById('pay-total-display').textContent = fmtCurrency(amount || remaining);
   document.getElementById('pay-amount').value = remaining;
   document.getElementById('pay-note').value = '';
   openOverlay('pay-debt-overlay');
+  setTimeout(() => document.getElementById('pay-amount').focus(), 120);
+}
+
+function setPayAmount(fraction) {
+  document.getElementById('pay-amount').value = Math.round(_payRemaining * fraction);
 }
 
 async function payDebt() {
   const id = document.getElementById('pay-debt-id').value;
   const amount = parseInt(document.getElementById('pay-amount').value);
   const note = document.getElementById('pay-note').value;
-
   if (!amount || amount < 1) { Toast.warn('Số tiền không hợp lệ'); return; }
-
   const res = await POST(`/api/debts/${id}/pay`, { amount, note });
   if (res.ok) {
     Toast.ok('Thanh toán thành công');

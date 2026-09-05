@@ -20,3 +20,12 @@ async function saveR2() {
   if (res.ok) Toast.ok('Đã lưu cấu hình R2');
   else Toast.err(res.error || 'Lỗi lưu');
 }
+
+async function saveSystem() {
+  const printEnabled = document.getElementById('print-enabled').checked;
+  const res = await POST('/api/settings/shop', { print_enabled: printEnabled });
+  if (res.ok) {
+    localStorage.setItem('bida_print_enabled', printEnabled ? 'true' : 'false');
+    Toast.ok('Đã lưu');
+  } else Toast.err(res.error || 'Lỗi lưu');
+}

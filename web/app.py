@@ -46,18 +46,28 @@ def create_app():
         if endpoint == 'static':
             values.setdefault('v', _cache_bust)
 
+    @app.template_filter('isoutc')
+    def _isoutc(dt):
+        """Naive datetimes come back from MongoDB as UTC — tag them so that
+        `new Date(...)` in the browser does not read them as local time."""
+        if not dt:
+            return ''
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.isoformat()
+
     @app.context_processor
     def inject_globals():
         current_user = session.get('user')
+        shop_id = current_user.get('shop_id') if current_user else None
         try:
-            sm = SettingsModel()
-            shop_name = sm.get('shop_name', 'Bida Manager')
-            # Staff permissions (admin always has both). Default: both allowed for staff.
+            sm = SettingsModel(shop_id=shop_id)
+            shop_name = sm.get('shop_name') or (current_user.get('shop_name') if current_user else None) or 'Bida Manager'
             staff_inv_in  = sm.get('staff_inv_in',  True)
             staff_inv_out = sm.get('staff_inv_out', True)
             low_stock_threshold = int(sm.get('low_stock_threshold', 5) or 5)
         except Exception:
-            shop_name = 'Bida Manager'
+            shop_name = (current_user.get('shop_name') if current_user else None) or 'Bida Manager'
             staff_inv_in = staff_inv_out = True
             low_stock_threshold = 5
 

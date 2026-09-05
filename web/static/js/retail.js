@@ -1,12 +1,11 @@
 const cart = {};
 let currentCat = '';
 
-// Reset state when entering /retail (Turbo navigation re-runs this)
 pageReady(() => {
   if (!document.getElementById('product-grid')) return;
   Object.keys(cart).forEach(k => delete cart[k]);
   currentCat = '';
-  if (typeof renderCart === 'function') renderCart();
+  renderCart();
 });
 
 function setCat(btn, cat) {
@@ -25,33 +24,85 @@ function filterProducts() {
   });
 }
 
-function addToCart(id, name, price) {
+function addToCart(el) {
+  const { id, name, price, image, stock } = el.dataset;
+  const maxStock = parseInt(stock) || 0;
+  const currentQty = cart[id] ? cart[id].qty : 0;
+  if (maxStock > 0 && currentQty >= maxStock) {
+    Toast.warn(`Kho chỉ còn ${maxStock} "${name}"`);
+    return;
+  }
   if (cart[id]) {
     cart[id].qty++;
   } else {
-    cart[id] = { id, name, price, qty: 1 };
+    cart[id] = { id, name, price: parseInt(price), imageUrl: image || '', qty: 1, maxStock };
   }
+  el.classList.add('product-card-flash');
+  setTimeout(() => el.classList.remove('product-card-flash'), 220);
   renderCart();
-  Toast.ok(`+1 ${name}`);
 }
 
 function changeQty(id, delta) {
   if (!cart[id]) return;
+  if (delta > 0) {
+    const max = cart[id].maxStock;
+    if (max > 0 && cart[id].qty >= max) {
+      Toast.warn(`Kho chỉ còn ${max} sản phẩm`);
+      return;
+    }
+  }
   cart[id].qty += delta;
   if (cart[id].qty <= 0) delete cart[id];
   renderCart();
+}
+
+function removeFromCart(id) {
+  delete cart[id];
+  renderCart();
+}
+
+function clearCart() {
+  Object.keys(cart).forEach(k => delete cart[k]);
+  renderCart();
+}
+
+function _buildCartItemEl(item) {
+  const el = document.createElement('div');
+  el.className = 'cart-item';
+  el.dataset.itemId = item.id;
+  const thumbHtml = item.imageUrl
+    ? `<img src="${item.imageUrl}" alt="${item.name}">`
+    : `<span class="cart-thumb-letter">${(item.name||'?')[0].toUpperCase()}</span>`;
+  el.innerHTML = `
+    <div class="cart-item-thumb">${thumbHtml}</div>
+    <div class="cart-item-info">
+      <div class="cart-item-name">${item.name}</div>
+      <div class="cart-item-unit-price">${fmtCurrency(item.price)}</div>
+    </div>
+    <div class="cart-item-right">
+      <div class="cart-item-qty-wrap">
+        <button class="qty-btn" onclick="changeQty('${item.id}',-1)">−</button>
+        <span class="qty-val">${item.qty}</span>
+        <button class="qty-btn" onclick="changeQty('${item.id}',1)">+</button>
+      </div>
+      <div class="cart-item-bottom-row">
+        <div class="cart-item-total">${fmtCurrency(item.price * item.qty)}</div>
+        <button class="cart-item-remove" onclick="removeFromCart('${item.id}')" title="Xoá">✕</button>
+      </div>
+    </div>`;
+  return el;
 }
 
 function renderCart() {
   const items = Object.values(cart);
   const cartEl = document.getElementById('cart-items');
   const emptyEl = document.getElementById('cart-empty');
-  const countEl = document.getElementById('cart-count');
-  const checkoutBtn = document.getElementById('checkout-btn');
 
   const totalQty = items.reduce((s, i) => s + i.qty, 0);
-  countEl.textContent = totalQty;
-  checkoutBtn.disabled = !items.length;
+  document.getElementById('cart-count').textContent = totalQty;
+  document.getElementById('checkout-btn').disabled = !items.length;
+  const clearBtn = document.getElementById('cart-clear-btn');
+  if (clearBtn) clearBtn.style.display = items.length ? '' : 'none';
 
   if (!items.length) {
     emptyEl.style.display = '';
@@ -59,29 +110,31 @@ function renderCart() {
     updateTotals();
     return;
   }
-
   emptyEl.style.display = 'none';
-  cartEl.querySelectorAll('.cart-item').forEach(e => e.remove());
 
+  // Collect existing DOM nodes keyed by item id
+  const existing = {};
+  cartEl.querySelectorAll('.cart-item[data-item-id]').forEach(el => {
+    existing[el.dataset.itemId] = el;
+  });
+
+  // Remove items no longer in cart
+  Object.keys(existing).forEach(id => { if (!cart[id]) existing[id].remove(); });
+
+  // Patch existing / append new — preserves order
   items.forEach(item => {
-    const el = document.createElement('div');
-    el.className = 'cart-item';
-    el.innerHTML = `
-      <div class="cart-item-name">${item.name}</div>
-      <div class="cart-item-qty-wrap">
-        <button class="qty-btn" onclick="changeQty('${item.id}',-1)">−</button>
-        <span style="font-size:13px;font-weight:600;min-width:20px;text-align:center;">${item.qty}</span>
-        <button class="qty-btn" onclick="changeQty('${item.id}',1)">+</button>
-      </div>
-      <div style="font-size:13px;font-weight:600;">${fmtCurrency(item.price * item.qty)}</div>
-    `;
-    cartEl.appendChild(el);
+    const el = existing[item.id];
+    if (el) {
+      el.querySelector('.qty-val').textContent = item.qty;
+      el.querySelector('.cart-item-total').textContent = fmtCurrency(item.price * item.qty);
+    } else {
+      cartEl.appendChild(_buildCartItemEl(item));
+    }
   });
 
   updateTotals();
 }
 
-// Discount mode: 'pct' (percent) or 'amt' (fixed amount)
 let _discountMode = 'pct';
 
 function setDiscountMode(mode) {
@@ -105,10 +158,9 @@ function setDiscountMode(mode) {
 function _calcDiscount(subtotal) {
   const raw = parseInt(document.getElementById('discount-value').value) || 0;
   if (_discountMode === 'pct') {
-    const pct = Math.min(100, Math.max(0, raw));
-    return Math.round(subtotal * pct / 100);
+    return Math.round(subtotal * Math.min(100, Math.max(0, raw)) / 100);
   }
-  return Math.min(subtotal, Math.max(0, raw));   // fixed amount, capped at subtotal
+  return Math.min(subtotal, Math.max(0, raw));
 }
 
 function updateTotals() {
@@ -124,13 +176,12 @@ function updateTotals() {
   if (discount > 0 && subtotal > 0) {
     sumEl.style.display = '';
     const pct = (discount / subtotal * 100).toFixed(1).replace('.0', '');
-    sumEl.textContent = `− ${fmtCurrency(discount)} (${pct}%)`;
+    sumEl.textContent = `↓ −${fmtCurrency(discount)} (${pct}%)`;
   } else {
     sumEl.style.display = 'none';
   }
 }
 
-// Payment method chips
 document.querySelectorAll('input[name="retail-pay"]').forEach(r => {
   r.addEventListener('change', () => {
     document.querySelectorAll('input[name="retail-pay"]').forEach(x => {

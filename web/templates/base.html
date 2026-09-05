@@ -62,6 +62,7 @@
           <div>
             <div class="user-menu-name">{{ current_user.full_name }}</div>
             <div class="user-menu-role">{% if current_user.role == 'admin' %}Quản trị{% else %}Nhân viên{% endif %}</div>
+            {% if current_user.shop_name %}<div class="user-menu-role" style="opacity:.7;font-size:.75rem;">{{ current_user.shop_name }}</div>{% endif %}
           </div>
         </div>
 

@@ -9,8 +9,9 @@ class StaffModel:
     def __init__(self):
         self.col = DatabaseConnection.get_instance().db[self.COLLECTION]
 
-    def get_all(self):
-        return list(self.col.find({}, {'password_hash': 0}).sort('full_name', 1))
+    def get_all(self, shop_id=None):
+        q = {'shop_id': shop_id} if shop_id else {}
+        return list(self.col.find(q, {'password_hash': 0}).sort('full_name', 1))
 
     def get_by_id(self, id):
         return self.col.find_one({'_id': ObjectId(id)})
@@ -18,7 +19,7 @@ class StaffModel:
     def get_by_username(self, username):
         return self.col.find_one({'username': username})
 
-    def create(self, username, password, full_name, role='staff', commission_rate=0.0):
+    def create(self, username, password, full_name, role='staff', commission_rate=0.0, shop_id=None):
         pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
         doc = {
             'username': username,
@@ -26,6 +27,7 @@ class StaffModel:
             'full_name': full_name,
             'role': role,
             'commission_rate': float(commission_rate),
+            'shop_id': shop_id,
         }
         result = self.col.insert_one(doc)
         return str(result.inserted_id)

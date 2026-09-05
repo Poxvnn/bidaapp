@@ -11,7 +11,7 @@ class RetailSaleModel:
 
     def create(self, items, subtotal, discount, total, payment_method, staff_id,
                debt_customer='', debt_phone='', shift_id=None,
-               cash_amount=None, transfer_amount=None):
+               cash_amount=None, transfer_amount=None, shop_id=None):
         doc = {
             'items': items,
             'subtotal': int(subtotal),
@@ -21,6 +21,7 @@ class RetailSaleModel:
             'staff_id': staff_id,
             'debt_customer': debt_customer,
             'debt_phone': debt_phone,
+            'shop_id': shop_id,
             'created_at': datetime.now(timezone.utc),
         }
         if shift_id:
@@ -36,7 +37,8 @@ class RetailSaleModel:
         from bson import ObjectId
         return list(self.col.find({'shift_id': ObjectId(shift_id)}))
 
-    def get_by_date(self, start, end):
-        return list(self.col.find({
-            'created_at': {'$gte': start, '$lte': end}
-        }).sort('created_at', -1))
+    def get_by_date(self, start, end, shop_id=None):
+        q = {'created_at': {'$gte': start, '$lte': end}}
+        if shop_id:
+            q['shop_id'] = shop_id
+        return list(self.col.find(q).sort('created_at', -1))

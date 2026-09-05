@@ -1,10 +1,16 @@
 from functools import wraps
 from flask import Blueprint, render_template, session, redirect, url_for, request
+from bson import ObjectId
 from models.table import TableModel
 from models.combo import ComboModel
 from models.session import SessionModel
 from models.menu_item import MenuItemModel
 from models.settings_model import SettingsModel
+
+
+def _route_shop_id():
+    sid = session.get('user', {}).get('shop_id')
+    return ObjectId(sid) if sid else None
 
 pages_bp = Blueprint('pages', __name__)
 
@@ -63,17 +69,27 @@ def login():
         password = request.form.get('password', '')
         staff = AuthService().verify(username, password)
         if staff:
-            session['user'] = {
-                'id': str(staff['_id']),
-                'username': staff['username'],
-                'full_name': staff.get('full_name', ''),
-                'role': staff.get('role', 'staff'),
-                'commission_rate': staff.get('commission_rate', 0.0),
-            }
-            if staff.get('role') == 'admin':
-                return redirect(url_for('pages.dashboard'))
-            return redirect(url_for('pages.checkin'))
-        error = 'Tên đăng nhập hoặc mật khẩu không đúng'
+            from models.shop import ShopModel
+            shop_id = staff.get('shop_id')
+            shop_doc = ShopModel().get_by_id(str(shop_id)) if shop_id else ShopModel().get_default()
+            if not shop_doc:
+                error = 'Tài khoản chưa được gán cửa hàng.'
+            else:
+                session['user'] = {
+                    'id': str(staff['_id']),
+                    'username': staff['username'],
+                    'full_name': staff.get('full_name', ''),
+                    'role': staff.get('role', 'staff'),
+                    'commission_rate': staff.get('commission_rate', 0.0),
+                    'shop_id': str(shop_doc['_id']),
+                    'shop_name': shop_doc.get('name', ''),
+                    'is_default_shop': bool(shop_doc.get('is_default', False)),
+                }
+                if staff.get('role') == 'admin':
+                    return redirect(url_for('pages.dashboard'))
+                return redirect(url_for('pages.checkin'))
+        if not error:
+            error = 'Tên đăng nhập hoặc mật khẩu không đúng'
     return render_template('login.html', error=error)
 
 
@@ -158,7 +174,8 @@ def do_logout():
 @pages_bp.route('/dashboard')
 @checkin_required
 def dashboard():
-    combos = ComboModel().get_all()
+    shop_id = _route_shop_id()
+    combos = ComboModel().get_all(shop_id=shop_id)
     return render_template('dashboard.html', combos=combos)
 
 
@@ -166,10 +183,11 @@ def dashboard():
 @checkin_required
 def session_page(id):
     sess = SessionModel().get_by_id(id)
-    if not sess or sess['status'] != 'active':
+    if not sess or sess['status'] not in ('active', 'paused'):
         return redirect(url_for('pages.dashboard'))
-    menu = MenuItemModel().get_all()
-    combos = ComboModel().get_all()
+    shop_id = _route_shop_id()
+    menu = MenuItemModel().get_all(shop_id=shop_id)
+    combos = ComboModel().get_all(shop_id=shop_id)
     categories = list({item['category'] for item in menu})
     categories.sort()
     return render_template('session.html', sess=sess, menu=menu, combos=combos, categories=categories)
@@ -178,7 +196,8 @@ def session_page(id):
 @pages_bp.route('/retail')
 @checkin_required
 def retail():
-    menu = MenuItemModel().get_all()
+    shop_id = _route_shop_id()
+    menu = MenuItemModel().get_all(shop_id=shop_id)
     categories = list({item['category'] for item in menu})
     categories.sort()
     return render_template('retail.html', menu=menu, categories=categories)
@@ -193,7 +212,7 @@ def debts():
 @pages_bp.route('/inventory')
 @checkin_required
 def inventory():
-    items = MenuItemModel().get_all()
+    items = MenuItemModel().get_all(shop_id=_route_shop_id())
     return render_template('inventory.html', items=items)
 
 
@@ -238,10 +257,11 @@ def admin():
     from models.menu_item import MenuItemModel
     from models.combo import ComboModel
     from models.staff import StaffModel
-    tables = TableModel().get_all()
-    menu = MenuItemModel().get_all()
-    combos = ComboModel().get_all()
-    staff_list = StaffModel().get_all()
+    shop_id = _route_shop_id()
+    tables = TableModel().get_all(shop_id=shop_id)
+    menu = MenuItemModel().get_all(shop_id=shop_id)
+    combos = ComboModel().get_all(shop_id=shop_id)
+    staff_list = StaffModel().get_all(shop_id=shop_id)
     categories = MenuItemModel().get_categories()
     sm = SettingsModel()
     cfg = sm.get_all()

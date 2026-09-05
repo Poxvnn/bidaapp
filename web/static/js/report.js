@@ -34,6 +34,16 @@ function fmtDT(isoStr) {
   return new Date(isoStr).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+function fmtTime(isoStr) {
+  if (!isoStr) return '—';
+  return new Date(isoStr).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtTimeShort(isoStr) {
+  if (!isoStr) return '—';
+  return new Date(isoStr).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
 function fmtDur(mins) {
   if (mins == null) return '—';
   const h = Math.floor(mins / 60), m = mins % 60;
@@ -306,14 +316,60 @@ function showTxnDetail(idx) {
       <span style="font-weight:600;">${fmtCurrency(Math.max(0, t.subtotal - (t.orders || []).reduce((s,o)=>s+o.subtotal,0)))}</span>
     </div>` : '';
 
+  // Build session events timeline
+  const events = t.events || [];
+  const eventsHtml = events.length ? `
+    <div style="margin-top:14px;">
+      <div style="font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted-fg);text-transform:uppercase;margin-bottom:8px;">Nhật ký phiên</div>
+      <div class="txd-timeline">
+        ${events.map(e => {
+          if (e.type === 'pause') {
+            const t_str = fmtTime(e.at);
+            return `<div class="txd-evt txd-evt-pause">
+              <div class="txd-evt-dot"></div>
+              <div class="txd-evt-body">
+                <span class="txd-evt-label">Tạm dừng</span>
+                <span class="txd-evt-time">${t_str}</span>
+              </div>
+            </div>`;
+          }
+          if (e.type === 'resume') {
+            const mins = Math.round((e.secs || 0) / 60);
+            const dur  = mins >= 60 ? `${Math.floor(mins/60)}g${mins%60}p` : `${mins} phút`;
+            return `<div class="txd-evt txd-evt-resume">
+              <div class="txd-evt-dot"></div>
+              <div class="txd-evt-body">
+                <span class="txd-evt-label">Tiếp tục <span style="color:var(--muted-fg);font-weight:400;">(nghỉ ${dur})</span></span>
+                <span class="txd-evt-time">${fmtTime(e.at)}</span>
+              </div>
+            </div>`;
+          }
+          if (e.type === 'edit_time') {
+            return `<div class="txd-evt txd-evt-edit">
+              <div class="txd-evt-dot"></div>
+              <div class="txd-evt-body">
+                <span class="txd-evt-label">Sửa giờ vào <span style="color:var(--muted-fg);font-weight:400;">${fmtTimeShort(e.old_start)} → ${fmtTimeShort(e.new_start)}</span></span>
+                <span class="txd-evt-time">${fmtTime(e.at)}</span>
+              </div>
+            </div>`;
+          }
+          return '';
+        }).join('')}
+      </div>
+    </div>` : '';
+
   document.getElementById('txd-body').innerHTML = `
     ${timeRange}
     ${comboHtml}
     ${ordersHtml}
     <div style="background:var(--secondary);border-radius:var(--r-md);padding:12px;font-size:13px;">
       ${tableFeeRow}
-      ${t.discount > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Tạm tính</span><span>${fmtCurrency(t.subtotal)}</span></div>
-      <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--green);"><span>Giảm giá</span><span>-${fmtCurrency(t.discount)}</span></div>` : ''}
+      ${t.discount > 0 ? `
+      <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Tạm tính</span><span>${fmtCurrency(t.subtotal)}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--green);align-items:center;">
+        <span>Giảm giá${t.discount_reason ? `<span style="font-size:11px;opacity:.7;font-style:italic;margin-left:4px;">(${t.discount_reason})</span>` : ''}</span>
+        <span>-${fmtCurrency(t.discount)}</span>
+      </div>` : ''}
       <div style="display:flex;justify-content:space-between;padding:6px 0 0;border-top:1px solid var(--border);font-weight:700;font-size:15px;">
         <span>Tổng cộng</span>
         <span style="color:var(--purple);">${fmtCurrency(t.total)}</span>
@@ -328,6 +384,7 @@ function showTxnDetail(idx) {
       <span style="font-weight:600;">${t.staff}</span>
     </div>
     ${t.note ? `<div style="display:flex;justify-content:space-between;font-size:13px;"><span style="color:var(--muted-fg);">Ghi chú:</span><span>${t.note}</span></div>` : ''}
+    ${eventsHtml}
   `;
   openOverlay('txn-detail-overlay');
 }

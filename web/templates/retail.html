@@ -11,7 +11,7 @@
 
 <div class="retail-layout">
   <!-- Products side -->
-  <div>
+  <div class="retail-left">
     <div class="card mb-4">
       <div class="card-body" style="padding-bottom:12px;">
         <div class="flex gap-3 mb-3">
@@ -31,19 +31,33 @@
 
     <div class="retail-products" id="product-grid">
       {% for item in menu %}
-      <div class="product-card" data-id="{{ item._id }}" data-name="{{ item.name }}" data-price="{{ item.price }}" data-cat="{{ item.category }}" onclick="addToCart('{{ item._id }}','{{ item.name }}',{{ item.price }})">
+      <div class="product-card"
+           data-id="{{ item._id }}"
+           data-name="{{ item.name }}"
+           data-price="{{ item.price }}"
+           data-cat="{{ item.category }}"
+           data-image="{{ item.image_url or '' }}"
+           data-stock="{{ item.stock }}"
+           onclick="addToCart(this)">
         <div class="product-card-img">
           {% if item.image_url %}
           <img src="{{ item.image_url }}" alt="{{ item.name }}">
           {% else %}
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--ring)" stroke-width="1.5"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
+          <div class="product-card-placeholder">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".35"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            <span class="product-card-initial">{{ item.name[0] | upper }}</span>
+          </div>
           {% endif %}
         </div>
         <div class="product-card-body">
           <div class="product-card-name">{{ item.name }}</div>
           <div class="product-card-price">{{ '{:,.0f}'.format(item.price) }}đ</div>
-          <div class="product-card-stock">Kho: {{ item.stock }}</div>
+          <div class="product-card-stock">
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+            {{ item.stock }}
+          </div>
         </div>
+        <div class="product-card-add-hint">+</div>
       </div>
       {% endfor %}
     </div>
@@ -51,69 +65,93 @@
 
   <!-- Cart side -->
   <div class="cart-panel">
+    <!-- Header -->
     <div class="cart-header">
-      <div class="flex justify-between items-center">
-        <div class="cart-title">Giỏ hàng</div>
-        <span class="number-badge" id="cart-count">0</span>
+      <div class="cart-header-inner">
+        <div class="cart-header-left">
+          <div class="cart-icon-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+          </div>
+          <span class="cart-title">Giỏ hàng</span>
+        </div>
+        <div class="cart-header-right">
+          <span class="cart-count-badge" id="cart-count">0</span>
+          <button class="cart-clear-btn" id="cart-clear-btn" onclick="clearCart()" title="Xoá tất cả" style="display:none;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+          </button>
+        </div>
       </div>
     </div>
 
+    <!-- Items -->
     <div class="cart-items" id="cart-items">
       <div class="cart-empty" id="cart-empty">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--ring)" stroke-width="1.5" style="margin:0 auto 8px;"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-        <p>Giỏ hàng trống</p>
+        <div class="cart-empty-icon">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+        </div>
+        <div class="cart-empty-text">Giỏ hàng trống</div>
+        <div class="cart-empty-sub">Chọn sản phẩm bên trái</div>
       </div>
     </div>
 
+    <!-- Footer -->
     <div class="cart-footer">
+      <!-- Summary -->
       <div class="cart-summary">
-        <div class="cart-row"><span class="text-muted">Tạm tính</span><span id="subtotal-val">0đ</span></div>
-        <div class="cart-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="text-muted">Giảm giá</span>
+        <div class="cart-row">
+          <span class="cart-row-label">Tạm tính</span>
+          <span id="subtotal-val" class="cart-row-value">0đ</span>
+        </div>
+        <div class="cart-discount-row">
+          <div class="cart-discount-header">
+            <span class="cart-row-label">Giảm giá</span>
             <div class="discount-toggle">
               <button type="button" class="discount-toggle-btn is-active" data-mode="pct" onclick="setDiscountMode('pct')">%</button>
               <button type="button" class="discount-toggle-btn" data-mode="amt" onclick="setDiscountMode('amt')">đ</button>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <input type="number" class="input" id="discount-value" value="0" min="0" placeholder="0" style="flex:1;height:30px;text-align:right;padding:0 10px;" oninput="updateTotals()">
-            <span id="discount-suffix" style="font-size:12px;color:var(--muted-fg);min-width:18px;">%</span>
+          <div class="cart-discount-input-row">
+            <input type="number" class="input cart-discount-input" id="discount-value" value="0" min="0" placeholder="0" oninput="updateTotals()">
+            <span id="discount-suffix" class="cart-discount-suffix">%</span>
           </div>
-          <div id="discount-summary" class="text-sm text-muted text-right" style="display:none;">— ↓ 0đ</div>
+          <div id="discount-summary" class="cart-discount-applied" style="display:none;">— 0đ</div>
         </div>
-        <div class="cart-row total"><span>Tổng</span><span id="total-val" style="color:var(--purple);">0đ</span></div>
-      </div>
-
-      <div class="form-group mb-3">
-        <label class="form-label" style="font-size:11.5px;">Thanh toán</label>
-        <div class="filter-chips" style="flex-wrap:wrap;">
-          <label class="filter-chip active" style="font-size:11.5px;"><input type="radio" name="retail-pay" value="cash" checked style="display:none">Tiền mặt</label>
-          <label class="filter-chip" style="font-size:11.5px;"><input type="radio" name="retail-pay" value="transfer" style="display:none">Chuyển khoản</label>
-          <label class="filter-chip" style="font-size:11.5px;"><input type="radio" name="retail-pay" value="mixed" style="display:none">Hỗn hợp</label>
-          <label class="filter-chip" style="font-size:11.5px;"><input type="radio" name="retail-pay" value="debt" style="display:none">Ghi nợ</label>
+        <div class="cart-row cart-total-row">
+          <span>Tổng cộng</span>
+          <span id="total-val">0đ</span>
         </div>
       </div>
 
-      <div id="retail-mixed-fields" style="display:none;margin-bottom:12px;gap:6px;flex-direction:column;">
-        <div style="display:flex;align-items:center;gap:6px;">
+      <!-- Payment method -->
+      <div class="cart-pay-section">
+        <div class="cart-pay-label">Thanh toán</div>
+        <div class="filter-chips cart-pay-chips">
+          <label class="filter-chip active"><input type="radio" name="retail-pay" value="cash" checked style="display:none">Tiền mặt</label>
+          <label class="filter-chip"><input type="radio" name="retail-pay" value="transfer" style="display:none">Chuyển khoản</label>
+          <label class="filter-chip"><input type="radio" name="retail-pay" value="mixed" style="display:none">Hỗn hợp</label>
+          <label class="filter-chip"><input type="radio" name="retail-pay" value="debt" style="display:none">Ghi nợ</label>
+        </div>
+      </div>
+
+      <div id="retail-mixed-fields" style="display:none;margin-bottom:10px;gap:6px;flex-direction:column;">
+        <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:11.5px;color:var(--muted-fg);width:90px;flex-shrink:0;">Tiền mặt</span>
-          <input class="input" type="number" id="retail-cash-amount" placeholder="0" min="0" oninput="retailMixedCalc('cash')" style="flex:1;height:30px;">
+          <input class="input" type="number" id="retail-cash-amount" placeholder="0" min="0" oninput="retailMixedCalc('cash')" style="flex:1;height:32px;">
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:11.5px;color:var(--muted-fg);width:90px;flex-shrink:0;">Chuyển khoản</span>
-          <input class="input" type="number" id="retail-transfer-amount" placeholder="0" min="0" oninput="retailMixedCalc('transfer')" style="flex:1;height:30px;">
+          <input class="input" type="number" id="retail-transfer-amount" placeholder="0" min="0" oninput="retailMixedCalc('transfer')" style="flex:1;height:32px;">
         </div>
       </div>
 
-      <div id="retail-debt-fields" style="display:none;margin-bottom:12px;gap:8px;flex-direction:column;">
-        <input class="input" id="retail-debt-name" placeholder="Tên khách hàng">
-        <input class="input" id="retail-debt-phone" placeholder="Số điện thoại">
-        <input class="input" id="retail-debt-note" placeholder="Ghi chú (vd: hẹn trả cuối tuần)">
+      <div id="retail-debt-fields" style="display:none;margin-bottom:10px;gap:6px;flex-direction:column;">
+        <input class="input" id="retail-debt-name" placeholder="Tên khách hàng" style="height:34px;">
+        <input class="input" id="retail-debt-phone" placeholder="Số điện thoại" style="height:34px;">
+        <input class="input" id="retail-debt-note" placeholder="Ghi chú" style="height:34px;">
       </div>
 
-      <button class="btn btn-brand btn-full" onclick="checkout()" id="checkout-btn" disabled>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      <button class="btn cart-checkout-btn" onclick="checkout()" id="checkout-btn" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
         Thanh Toán
       </button>
     </div>

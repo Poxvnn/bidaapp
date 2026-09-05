@@ -17,6 +17,36 @@ def _iso(dt):
 def _now_vn():
     return datetime.now(TZ7)
 
+
+def _paused_secs_since(sess, since):
+    """Paused seconds already banked (pause→resume pairs) at or after `since`.
+
+    `since=None` means the whole session, i.e. the stored `paused_secs`. An
+    open pause is not counted — callers freeze their reference time at
+    `paused_at` instead.
+    """
+    if not sess:
+        return 0
+    if not since:
+        return int(sess.get('paused_secs', 0) or 0)
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    total = 0
+    for e in (sess.get('events') or []):
+        if e.get('type') != 'resume':
+            continue
+        pa, at = e.get('paused_at'), e.get('at')
+        if not pa or not at:
+            continue
+        if pa.tzinfo is None:
+            pa = pa.replace(tzinfo=timezone.utc)
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        start = max(pa, since)
+        if at > start:
+            total += int((at - start).total_seconds())
+    return total
+
 def _midnight_vn(dt_vn):
     """Return UTC datetime representing midnight of dt_vn's date in UTC+7."""
     return dt_vn.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
@@ -24,6 +54,25 @@ def _midnight_vn(dt_vn):
 
 def _user():
     return session.get('user', {})
+
+
+def _shop_id():
+    """ObjectId của shop hiện tại của user đang đăng nhập."""
+    sid = session.get('user', {}).get('shop_id')
+    return ObjectId(sid) if sid else None
+
+
+def _effective_shop_id():
+    """
+    Super-admin (is_default_shop=True): trả None = không filter (xem tất cả),
+    hoặc ObjectId nếu có ?shop_id= param.
+    Shop thường: luôn trả shop_id của họ.
+    """
+    user = _user()
+    if user.get('is_default_shop'):
+        req = request.args.get('shop_id') or (request.get_json(silent=True) or {}).get('shop_id')
+        return ObjectId(req) if req else None
+    return _shop_id()
 
 
 def _ok(data=None, **kwargs):
@@ -46,16 +95,17 @@ def dashboard_data():
     from models.session import SessionModel
     from datetime import datetime, timezone
 
-    tables = TableModel().get_all()
+    shop_id = _shop_id()
+    tables = TableModel().get_all(shop_id=shop_id)
     sm = SessionModel()
 
     today_start = _midnight_vn(_now_vn())
     today_end = today_start + timedelta(days=1)
-    today_sessions = sm.get_revenue_by_date(today_start, today_end)
+    today_sessions = sm.get_revenue_by_date(today_start, today_end, shop_id=shop_id)
     today_revenue = sum(s.get('total', 0) for s in today_sessions)
 
     # Lấy tất cả active sessions trong 1 query thay vì N+1
-    active_by_table = sm.get_all_active()
+    active_by_table = sm.get_all_active(shop_id=shop_id)
 
     result = []
     for t in tables:
@@ -78,9 +128,19 @@ def dashboard_data():
             'start_time': _iso(active['start_time']) if active and active.get('start_time') else None,
             'service_fee': service_fee,
             'combo_price': combo_price,
+            'combo_name': active.get('combo_name') if active else None,
             'combo_duration_min': active.get('combo_duration_min') if active else None,
             'combo_start_time': _iso(active['combo_start_time']) if active and active.get('combo_start_time') else None,
+            'combo_history': [
+                {**h, 'at': _iso(h['at']) if h.get('at') else None}
+                for h in (active.get('combo_history') or [])
+            ] if active else [],
             'pre_combo_secs': active.get('pre_combo_secs', 0) if active else 0,
+            'session_status': active.get('status', 'active') if active else None,
+            'paused_secs': active.get('paused_secs', 0) if active else 0,
+            'paused_at': _iso(active['paused_at']) if active and active.get('paused_at') else None,
+            'combo_paused_secs': _paused_secs_since(active, active.get('combo_start_time'))
+                                 if active and active.get('type') == 'combo' else 0,
         }
         result.append(entry)
 
@@ -129,6 +189,20 @@ def session_start():
             combo_price = combo['price']
             combo_duration_min = combo.get('duration')
 
+    # Optional custom start time (HH:MM today, VN time)
+    start_time = None
+    start_time_str = data.get('start_time')
+    if start_time_str:
+        try:
+            from zoneinfo import ZoneInfo
+            vn_tz = ZoneInfo('Asia/Ho_Chi_Minh')
+            today_vn = datetime.now(vn_tz).date()
+            h, m = map(int, start_time_str.split(':'))
+            dt_vn = datetime(today_vn.year, today_vn.month, today_vn.day, h, m, tzinfo=vn_tz)
+            start_time = dt_vn.astimezone(timezone.utc)
+        except Exception:
+            pass
+
     sess_id = sm.create(
         table_id=table_id,
         table_name=table['name'],
@@ -138,6 +212,8 @@ def session_start():
         combo_price=combo_price,
         combo_duration_min=combo_duration_min,
         staff_id=_user().get('id'),
+        shop_id=_shop_id(),
+        start_time=start_time,
     )
     tm.set_status(table_id, 'playing')
     return _ok({'session_id': sess_id})
@@ -149,6 +225,8 @@ def session_data(id):
     sess = SessionModel().get_by_id(id)
     if not sess:
         return _err('Không tìm thấy phiên', 404)
+    sess['combo_paused_secs'] = (_paused_secs_since(sess, sess.get('combo_start_time'))
+                                 if sess.get('type') == 'combo' else 0)
     return _ok(sess)
 
 
@@ -264,7 +342,36 @@ def session_apply_combo(id):
     start = sess['start_time']
     if start.tzinfo is None:
         start = start.replace(tzinfo=timezone.utc)
-    pre_combo_secs = int((now - start).total_seconds())
+
+    prev_was_combo = sess.get('type') == 'combo' and sess.get('combo_start_time') and sess.get('combo_duration_min')
+    if prev_was_combo:
+        # Push the expiring combo into combo_history so billing stays accurate
+        prev_combo_entry = {
+            'name': sess.get('combo_name'),
+            'price': sess.get('combo_price', 0),
+            'duration_min': sess.get('combo_duration_min', 0),
+            'at': sess['combo_start_time'],
+        }
+        sm.col.update_one({'_id': ObjectId(id)}, {'$push': {'combo_history': prev_combo_entry}})
+        # Only charge overtime (time after previous combo expired), not the full combo duration
+        prev_combo_start = sess['combo_start_time']
+        if prev_combo_start.tzinfo is None:
+            prev_combo_start = prev_combo_start.replace(tzinfo=timezone.utc)
+        from datetime import timedelta
+        prev_combo_end = prev_combo_start + timedelta(minutes=sess['combo_duration_min'])
+        overtime_secs = max(0, int((now - prev_combo_end).total_seconds()))
+        # Add to existing pre_combo_secs (from original hourly period before first combo)
+        pre_combo_secs = int(sess.get('pre_combo_secs', 0)) + overtime_secs
+    else:
+        # Pure hourly session switching to combo — charge all elapsed active time
+        already_paused = int(sess.get('paused_secs', 0))
+        paused_at = sess.get('paused_at')
+        if paused_at:
+            if paused_at.tzinfo is None:
+                paused_at = paused_at.replace(tzinfo=timezone.utc)
+            already_paused += int((now - paused_at).total_seconds())
+        total_secs = int((now - start).total_seconds())
+        pre_combo_secs = max(0, total_secs - already_paused)
 
     sm.col.update_one({'_id': ObjectId(id)}, {'$set': {
         'type':              'combo',
@@ -315,26 +422,38 @@ def session_edit_time(id):
     except Exception:
         return _err('Định dạng thời gian không hợp lệ')
 
+    now = datetime.now(timezone.utc)
     sm = SessionModel()
     sess = sm.get_by_id(id)
     update = {'start_time': start_time}
+    old_start_logged = sess.get('start_time') if sess else None
 
-    # If session has a combo, shift combo_start_time and adjust pre_combo_secs by the same delta
+    # Adjust combo fields when editing start_time
     if sess and sess.get('type') == 'combo' and sess.get('combo_start_time'):
         old_start = sess.get('start_time')
         if old_start:
             if old_start.tzinfo is None:
                 old_start = old_start.replace(tzinfo=timezone.utc)
-            from datetime import timedelta
-            delta = old_start - start_time  # positive = moved earlier
+            delta = old_start - start_time
             combo_st = sess['combo_start_time']
             if combo_st.tzinfo is None:
                 combo_st = combo_st.replace(tzinfo=timezone.utc)
-            update['combo_start_time'] = combo_st - delta
-            new_pre = max(0, int(sess.get('pre_combo_secs', 0)) + int(delta.total_seconds()))
-            update['pre_combo_secs'] = new_pre
+            direct_combo = abs((combo_st - old_start).total_seconds()) < 5
+            if direct_combo:
+                update['combo_start_time'] = combo_st - delta
+            else:
+                new_pre = max(0, int(sess.get('pre_combo_secs', 0)) + int(delta.total_seconds()))
+                update['pre_combo_secs'] = new_pre
 
     sm.update(id, update)
+    sm.col.update_one({'_id': ObjectId(id)}, {
+        '$push': {'events': {
+            'type': 'edit_time',
+            'at': now,
+            'old_start': old_start_logged,
+            'new_start': start_time,
+        }}
+    })
     return _ok()
 
 
@@ -349,6 +468,7 @@ def session_end(id):
     total = int(data.get('total', 0))
     payment_method = data.get('payment_method', 'cash')
     note = data.get('note', '')
+    discount_reason = data.get('discount_reason', '')
     cash_amount = int(data.get('cash_amount', 0))
     transfer_amount = int(data.get('transfer_amount', 0))
 
@@ -370,8 +490,29 @@ def session_end(id):
     shift_id = str(active_shift['_id']) if active_shift else None
 
     SessionModel().end_session(id, subtotal, discount, total, payment_method, note,
-                               shift_id=shift_id, cash_amount=cash_amount, transfer_amount=transfer_amount)
+                               shift_id=shift_id, cash_amount=cash_amount, transfer_amount=transfer_amount,
+                               discount_reason=discount_reason)
     TableModel().set_status(str(sess['table_id']), 'empty')
+    return _ok()
+
+
+@api_bp.route('/session/<id>/pause', methods=['POST'])
+def session_pause(id):
+    from models.session import SessionModel
+    sess = SessionModel().get_by_id(id)
+    if not sess or sess.get('status') != 'active':
+        return _err('Phiên không thể tạm dừng')
+    SessionModel().pause_session(id)
+    return _ok()
+
+
+@api_bp.route('/session/<id>/resume', methods=['POST'])
+def session_resume(id):
+    from models.session import SessionModel
+    sess = SessionModel().get_by_id(id)
+    if not sess or sess.get('status') != 'paused':
+        return _err('Phiên không đang tạm dừng')
+    SessionModel().resume_session(id)
     return _ok()
 
 
@@ -380,7 +521,7 @@ def session_end(id):
 @api_bp.route('/retail/menu')
 def retail_menu():
     from models.menu_item import MenuItemModel
-    items = MenuItemModel().get_all()
+    items = MenuItemModel().get_all(shop_id=_shop_id())
     return _ok(items)
 
 
@@ -409,17 +550,19 @@ def retail_checkout():
     active_shift = ShiftModel().get_active(staff_id) if staff_id else None
     shift_id = str(active_shift['_id']) if active_shift else None
 
+    shop_id = _shop_id()
     sale_id = RetailSaleModel().create(
         items=items, subtotal=subtotal, discount=discount, total=total,
         payment_method=payment_method, staff_id=staff_id,
         debt_customer=debt_customer, debt_phone=debt_phone,
-        shift_id=shift_id, cash_amount=cash_amount, transfer_amount=transfer_amount
+        shift_id=shift_id, cash_amount=cash_amount, transfer_amount=transfer_amount,
+        shop_id=shop_id,
     )
 
     if payment_method == 'debt' and debt_customer:
         debt_note_in = (data.get('debt_note') or '').strip()
         full_note = f'Bán lẻ — {debt_note_in}' if debt_note_in else 'Bán lẻ'
-        DebtModel().create(debt_customer, debt_phone, total, note=full_note, created_by=staff_id)
+        DebtModel().create(debt_customer, debt_phone, total, note=full_note, created_by=staff_id, shop_id=shop_id)
 
     return _ok({'sale_id': sale_id})
 
@@ -431,9 +574,10 @@ def debts():
     from models.debt import DebtModel
     from models.staff import StaffModel
     dm = DebtModel()
+    shop_id = _shop_id()
     if request.method == 'GET':
         status = request.args.get('status', 'all')
-        items = dm.get_all(status if status != 'all' else None)
+        items = dm.get_all(status if status != 'all' else None, shop_id=shop_id)
         # Resolve created_by → staff display name (one batch lookup)
         staff_ids = {d.get('created_by') for d in items if d.get('created_by')}
         name_map = {}
@@ -455,6 +599,7 @@ def debts():
         amount=data.get('amount', 0),
         note=data.get('note', ''),
         created_by=_user().get('id'),
+        shop_id=shop_id,
     )
     return _ok({'id': id})
 
@@ -463,7 +608,8 @@ def debts():
 def debts_stats():
     from models.debt import DebtModel
     dm = DebtModel()
-    return _ok({'stats': dm.get_stats(), 'top': dm.get_top_debtors()})
+    shop_id = _shop_id()
+    return _ok({'stats': dm.get_stats(shop_id=shop_id), 'top': dm.get_top_debtors(shop_id=shop_id)})
 
 
 @api_bp.route('/debts/<id>/pay', methods=['POST'])
@@ -489,7 +635,7 @@ def _check_inv_perm(action):
     if user.get('role') == 'admin':
         return None
     from models.settings_model import SettingsModel
-    sm = SettingsModel()
+    sm = SettingsModel(shop_id=_shop_id())
     if action == 'in'  and not sm.get('staff_inv_in',  True): return 'Bạn không có quyền nhập kho'
     if action == 'out' and not sm.get('staff_inv_out', True): return 'Bạn không có quyền xuất kho'
     return None
@@ -514,7 +660,7 @@ def inventory_adjust():
 
     delta = qty if action == 'in' else -qty
     MenuItemModel().adjust_stock(item_id, delta)
-    InventoryModel().log(item_id, item['name'], action, qty, note, _user().get('id'))
+    InventoryModel().log(item_id, item['name'], action, qty, note, _user().get('id'), shop_id=_shop_id())
     return _ok()
 
 
@@ -547,7 +693,7 @@ def inventory_bulk_adjust():
         if not doc: continue
         delta = qty if action == 'in' else -qty
         mim.adjust_stock(item_id, delta)
-        inv.log(item_id, doc['name'], action, qty, note, staff_id)
+        inv.log(item_id, doc['name'], action, qty, note, staff_id, shop_id=_shop_id())
         done += 1
     return _ok({'done': done})
 
@@ -555,7 +701,7 @@ def inventory_bulk_adjust():
 @api_bp.route('/inventory/logs')
 def inventory_logs():
     from models.inventory import InventoryModel
-    logs = InventoryModel().get_logs()
+    logs = InventoryModel().get_logs(shop_id=_shop_id())
     return _ok(logs)
 
 
@@ -578,7 +724,7 @@ def shift_checkin():
     active = ShiftModel().get_active(staff_id)
     if active:
         return _err('Bạn đang có ca làm việc')
-    id = ShiftModel().checkin(staff_id, staff_name, data.get('cash_start', 0))
+    id = ShiftModel().checkin(staff_id, staff_name, data.get('cash_start', 0), shop_id=_shop_id())
     return _ok({'id': id})
 
 
@@ -698,7 +844,7 @@ def staff_my_report():
     period_min = sm.get_hours_since_period(staff_id, period_start)
 
     # Pending debts this staff created
-    all_debts = DebtModel().get_all()
+    all_debts = DebtModel().get_all(shop_id=_shop_id())
     pending = [d for d in all_debts if d.get('created_by') == staff_id and d.get('status') != 'paid']
     pending.sort(key=lambda d: d.get('created_at') or 0, reverse=True)
 
@@ -879,9 +1025,10 @@ def report():
     from models.session import SessionModel
     from models.retail_sale import RetailSaleModel
     start, end = _parse_report_range()
+    shop_id = _effective_shop_id()
 
-    sessions     = SessionModel().get_revenue_by_date(start, end)
-    retail_sales = RetailSaleModel().get_by_date(start, end)
+    sessions     = SessionModel().get_revenue_by_date(start, end, shop_id=shop_id)
+    retail_sales = RetailSaleModel().get_by_date(start, end, shop_id=shop_id)
 
     session_revenue = sum(s.get('total', 0) for s in sessions)
     retail_revenue  = sum(s.get('total', 0) for s in retail_sales)
@@ -926,9 +1073,10 @@ def report_transactions():
     from models.staff import StaffModel
     start, end = _parse_report_range()
 
-    sessions     = SessionModel().get_revenue_by_date(start, end)
-    retail_sales = RetailSaleModel().get_by_date(start, end)
-    staff_map    = {str(s['_id']): s.get('full_name', '?') for s in StaffModel().get_all()}
+    shop_id      = _effective_shop_id()
+    sessions     = SessionModel().get_revenue_by_date(start, end, shop_id=shop_id)
+    retail_sales = RetailSaleModel().get_by_date(start, end, shop_id=shop_id)
+    staff_map    = {str(s['_id']): s.get('full_name', '?') for s in StaffModel().get_all(shop_id=shop_id)}
 
     txns = []
     for s in sessions:
@@ -948,11 +1096,18 @@ def report_transactions():
             'payment': s.get('payment_method', ''),
             'staff':   staff_map.get(str(s.get('staff_id', '')), '—'),
             'note':    s.get('note', ''),
+            'discount_reason': s.get('discount_reason', ''),
             'orders':  s.get('orders', []),
             'start_time': _iso(s['start_time']) if s.get('start_time') else None,
             'end_time':   _iso(s['end_time']) if s.get('end_time') else None,
             'combo_name': s.get('combo_name'),
             'combo_price': s.get('combo_price'),
+            'events': [
+                {**e, 'at': _iso(e['at']), 'paused_at': _iso(e['paused_at']) if e.get('paused_at') else None,
+                 'old_start': _iso(e['old_start']) if e.get('old_start') else None,
+                 'new_start': _iso(e['new_start']) if e.get('new_start') else None}
+                for e in s.get('events', [])
+            ],
         })
     for s in retail_sales:
         qty = sum(i.get('qty', 1) for i in s.get('items', []))
@@ -981,12 +1136,14 @@ def report_shifts():
     from models.shift import ShiftModel
     start, end = _parse_report_range()
     sm = ShiftModel()
-    shifts = list(sm.col.find({
-        '$or': [
-            {'checkout_at': {'$gte': start, '$lte': end}},
-            {'checkin_at':  {'$gte': start, '$lte': end}, 'status': 'active'},
-        ]
-    }).sort('checkin_at', -1))
+    shop_id = _effective_shop_id()
+    shift_q = {'$or': [
+        {'checkout_at': {'$gte': start, '$lte': end}},
+        {'checkin_at':  {'$gte': start, '$lte': end}, 'status': 'active'},
+    ]}
+    if shop_id:
+        shift_q['shop_id'] = shop_id
+    shifts = list(sm.col.find(shift_q).sort('checkin_at', -1))
 
     result = []
     for sh in shifts:
@@ -1015,10 +1172,11 @@ def report_hours():
     from models.shift import ShiftModel
     start, end = _parse_report_range()
     sm = ShiftModel()
-    shifts = list(sm.col.find({
-        'status': 'ended',
-        'checkout_at': {'$gte': start, '$lte': end},
-    }))
+    shop_id = _effective_shop_id()
+    hours_q = {'status': 'ended', 'checkout_at': {'$gte': start, '$lte': end}}
+    if shop_id:
+        hours_q['shop_id'] = shop_id
+    shifts = list(sm.col.find(hours_q))
 
     by_staff = {}
     for sh in shifts:
@@ -1041,7 +1199,7 @@ def report_hours():
 @api_bp.route('/pay-period/last')
 def pay_period_last():
     from models.pay_period import PayPeriodModel
-    last = PayPeriodModel().get_last()
+    last = PayPeriodModel(shop_id=_shop_id()).get_last()
     if not last:
         return _ok({'last': None})
     return _ok({'last': _iso(last['closed_at'])})
@@ -1053,14 +1211,14 @@ def pay_period_close():
     user = _user()
     if user.get('role') != 'admin':
         return _err('Chỉ admin', 403)
-    PayPeriodModel().close(closed_by=user.get('full_name', 'admin'))
+    PayPeriodModel(shop_id=_shop_id()).close(closed_by=user.get('full_name', 'admin'))
     return _ok()
 
 
 @api_bp.route('/pay-period/config', methods=['GET', 'PUT'])
 def pay_period_config():
     from models.pay_period import PayPeriodModel
-    pm = PayPeriodModel()
+    pm = PayPeriodModel(shop_id=_shop_id())
     if request.method == 'GET':
         cfg = pm.get_config()
         return _ok({'auto_enabled': cfg.get('auto_enabled', False), 'auto_day': cfg.get('auto_day', 1)})
@@ -1075,14 +1233,16 @@ def pay_period_config():
 def admin_tables():
     from models.table import TableModel
     tm = TableModel()
+    shop_id = _shop_id()
     if request.method == 'GET':
-        return _ok(tm.get_all())
+        return _ok(tm.get_all(shop_id=shop_id))
     data = request.json or {}
     id = tm.create(
-        data.get('name', ''),
-        data.get('type', 'standard'),
-        data.get('hourly_rate', 0),
-        data.get('special_hours', []),
+        name=data.get('name', ''),
+        shop_id=shop_id,
+        type=data.get('type', 'standard'),
+        hourly_rate=data.get('hourly_rate', 0),
+        special_hours=data.get('special_hours', []),
     )
     return _ok({'id': id})
 
@@ -1105,9 +1265,10 @@ def admin_table(id):
 def get_menu():
     from models.menu_item import MenuItemModel
     from models.combo import ComboModel
+    shop_id = _shop_id()
     return _ok({
-        'menu':   MenuItemModel().get_all(),
-        'combos': ComboModel().get_all(),
+        'menu':   MenuItemModel().get_all(shop_id=shop_id),
+        'combos': ComboModel().get_all(shop_id=shop_id),
     })
 
 
@@ -1117,8 +1278,9 @@ def get_menu():
 def admin_menu():
     from models.menu_item import MenuItemModel
     mm = MenuItemModel()
+    shop_id = _shop_id()
     if request.method == 'GET':
-        return _ok(mm.get_all())
+        return _ok(mm.get_all(shop_id=shop_id))
     data = request.json or {}
     id = mm.create(
         name=data.get('name', ''),
@@ -1127,6 +1289,7 @@ def admin_menu():
         stock=data.get('stock', 0),
         image_url=data.get('image_url', ''),
         sku=data.get('sku', ''),
+        shop_id=shop_id,
     )
     return _ok({'id': id})
 
@@ -1149,10 +1312,11 @@ def admin_menu_item(id):
 def admin_combos():
     from models.combo import ComboModel
     cm = ComboModel()
+    shop_id = _shop_id()
     if request.method == 'GET':
-        return _ok(cm.get_all())
+        return _ok(cm.get_all(shop_id=shop_id))
     data = request.json or {}
-    id = cm.create(data.get('name', ''), data.get('duration', 60), data.get('price', 0), data.get('description', ''))
+    id = cm.create(data.get('name', ''), data.get('duration', 60), data.get('price', 0), data.get('description', ''), shop_id=shop_id)
     return _ok({'id': id})
 
 
@@ -1174,8 +1338,9 @@ def admin_combo(id):
 def admin_users():
     from models.staff import StaffModel
     sm = StaffModel()
+    shop_id = _shop_id()
     if request.method == 'GET':
-        return _ok(sm.get_all())
+        return _ok(sm.get_all(shop_id=shop_id))
     data = request.json or {}
     id = sm.create(
         username=data.get('username', ''),
@@ -1183,6 +1348,7 @@ def admin_users():
         full_name=data.get('full_name', ''),
         role=data.get('role', 'staff'),
         commission_rate=data.get('commission_rate', 0),
+        shop_id=shop_id,
     )
     return _ok({'id': id})
 
@@ -1212,10 +1378,11 @@ def admin_report():
 def settings_shop():
     from models.settings_model import SettingsModel
     data = request.json or {}
-    sm = SettingsModel()
-    for key in ['shop_name', 'shop_address', 'shop_phone', 'hourly_rate', 'low_stock_threshold']:
+    sm = SettingsModel(shop_id=_shop_id())
+    for key in ['shop_name', 'shop_address', 'shop_phone', 'hourly_rate', 'low_stock_threshold', 'print_enabled']:
         if key in data:
             sm.set(key, data[key])
+    SettingsModel.invalidate(shop_id=_shop_id())
     return _ok()
 
 
@@ -1225,10 +1392,10 @@ def inventory_low_stock():
     from models.menu_item import MenuItemModel
     from models.settings_model import SettingsModel
     try:
-        threshold = int(SettingsModel().get('low_stock_threshold', 5) or 5)
+        threshold = int(SettingsModel(shop_id=_shop_id()).get('low_stock_threshold', 5) or 5)
     except Exception:
         threshold = 5
-    items = MenuItemModel().get_all()
+    items = MenuItemModel().get_all(shop_id=_shop_id())
     low = [i for i in items if int(i.get('stock', 0)) <= threshold]
     low.sort(key=lambda i: int(i.get('stock', 0)))
     return _ok({'threshold': threshold, 'items': low})

@@ -12,13 +12,15 @@ class ShiftModel:
     def get_active(self, staff_id):
         return self.col.find_one({'staff_id': staff_id, 'status': 'active'})
 
-    def get_history(self, staff_id=None, limit=20):
+    def get_history(self, staff_id=None, shop_id=None, limit=20):
         q = {'status': 'ended'}
         if staff_id:
             q['staff_id'] = staff_id
+        if shop_id:
+            q['shop_id'] = shop_id
         return list(self.col.find(q).sort('checkin_at', -1).limit(limit))
 
-    def checkin(self, staff_id, staff_name, cash_start):
+    def checkin(self, staff_id, staff_name, cash_start, shop_id=None):
         doc = {
             'staff_id': staff_id,
             'staff_name': staff_name,
@@ -27,6 +29,7 @@ class ShiftModel:
             'cash_start': int(cash_start),
             'cash_end': 0,
             'revenue': 0,
+            'shop_id': shop_id,
             'status': 'active',
         }
         result = self.col.insert_one(doc)

@@ -22,7 +22,16 @@
       <div class="session-table-name">{{ sess.table_name }}</div>
       <div class="session-timer" id="session-timer">00:00:00</div>
       <div style="margin-top:10px;opacity:.85;font-size:13px;">
-        Bắt đầu: <span id="start-time-display">{{ sess.start_time }}</span>
+        Bắt đầu: <span id="start-time-display" data-start="{{ sess.start_time | isoutc }}"></span>
+      </div>
+      <div style="margin-top:14px;">
+        <button id="pause-btn" class="btn btn-secondary btn-sm" onclick="togglePause()" style="min-width:110px;">
+          {% if sess.status == 'paused' %}
+            ▶ Tiếp tục
+          {% else %}
+            ⏸ Tạm dừng
+          {% endif %}
+        </button>
       </div>
     </div>
 
@@ -243,9 +252,12 @@
 <script>
   const SESSION_ID = '{{ sess._id }}';
   const SESSION_TYPE = '{{ sess.type }}';
-  const SESSION_START = '{{ sess.start_time }}';
+  const SESSION_START = '{{ sess.start_time | isoutc }}';
   const COMBO_PRICE = {{ sess.combo_price or 0 }};
   const HOURLY_RATE = 30000;
+  const SESSION_PAUSED_SECS = {{ sess.paused_secs or 0 }};
+  const SESSION_PAUSED_AT = '{{ sess.paused_at | isoutc }}';
+  let IS_PAUSED = {{ 'true' if sess.status == 'paused' else 'false' }};
 </script>
 <script src="{{ url_for('static', filename='js/session.js') }}"></script>
 {% endblock %}

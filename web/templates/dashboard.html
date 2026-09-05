@@ -39,52 +39,91 @@
 
 <!-- Start Session Overlay -->
 <div class="overlay" id="start-overlay">
-  <div class="modal">
-    <div class="modal-header">
-      <div>
-        <h2 class="modal-title" id="start-modal-title">Mở bàn</h2>
-        <p style="color:var(--muted-fg);font-size:12px;margin-top:2px;">Chọn chế độ chơi cho bàn</p>
+  <div class="modal start-modal">
+    <div class="start-modal-header">
+      <div class="start-modal-header-left">
+        <div class="start-modal-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </div>
+        <div>
+          <div class="start-modal-title" id="start-modal-title">Mở bàn</div>
+          <div class="start-modal-sub">Bắt đầu phiên chơi mới</div>
+        </div>
       </div>
       <button class="modal-close" onclick="closeOverlay('start-overlay')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
-    <div class="modal-body">
+    <div class="modal-body" style="padding:20px 22px;">
       <input type="hidden" id="start-table-id">
-      <div class="form-label mb-2">Chế độ chơi</div>
-      <label class="session-mode-card active" id="mode-hourly-card" onclick="selectMode('hourly')">
+
+      <!-- Giờ bắt đầu -->
+      <div class="start-time-section">
+        <div class="start-section-label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Giờ bắt đầu
+        </div>
+        <div class="start-time-row">
+          <input type="time" id="start-time-input" class="input start-time-field">
+          <button class="btn btn-secondary start-now-btn" onclick="setStartTimeNow()" title="Đặt lại về bây giờ">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Ngay bây giờ
+          </button>
+        </div>
+      </div>
+
+      <!-- Chế độ chơi -->
+      <div class="start-section-label" style="margin-top:16px;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Chế độ chơi
+      </div>
+
+      <label class="session-mode-card active" id="mode-hourly-card" onclick="selectMode('hourly')" style="margin-top:8px;">
         <input type="radio" name="session-mode" value="hourly" id="mode-hourly" checked style="display:none">
+        <div class="smc-icon smc-icon-hourly">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="smc-body">
+          <div class="smc-title">Chơi theo giờ</div>
+          <div class="smc-sub" id="start-hourly-rate-display">—</div>
+        </div>
         <div class="session-mode-radio" id="mode-hourly-dot"></div>
-        <div>
-          <div style="font-weight:600;font-size:14px;">Chơi theo giờ</div>
-          <div style="color:var(--muted-fg);font-size:13px;" id="start-hourly-rate-display">—</div>
-        </div>
       </label>
-      <label class="session-mode-card" id="mode-combo-card" style="margin-top:8px;" onclick="selectMode('combo')">
+
+      <label class="session-mode-card" id="mode-combo-card" onclick="selectMode('combo')" style="margin-top:8px;">
         <input type="radio" name="session-mode" value="combo" id="mode-combo" style="display:none">
-        <div class="session-mode-radio" id="mode-combo-dot"></div>
-        <div>
-          <div style="font-weight:600;font-size:14px;">Chơi Combo</div>
-          <div style="color:var(--muted-fg);font-size:13px;">Chọn gói combo có thời gian</div>
+        <div class="smc-icon smc-icon-combo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
         </div>
+        <div class="smc-body">
+          <div class="smc-title">Chơi Combo</div>
+          <div class="smc-sub">Gói thời gian cố định, tiết kiệm hơn</div>
+        </div>
+        <div class="session-mode-radio" id="mode-combo-dot"></div>
       </label>
+
       <div id="combo-group" style="display:none;margin-top:12px;">
-        <label class="form-label">Chọn combo</label>
-        <select class="select" id="start-combo">
-          <option value="">— Chọn combo —</option>
+        <div class="start-section-label" style="margin-bottom:8px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          Chọn gói combo
+        </div>
+        <div class="start-combo-list" id="start-combo-cards">
           {% for c in combos %}
-          <option value="{{ c._id }}">{{ c.name }} — {{ '{:,.0f}'.format(c.price) }}đ ({{ c.duration }} phút)</option>
+          <label class="start-combo-option" onclick="selectStartCombo('{{ c._id }}', this)">
+            <input type="radio" name="start-combo-r" value="{{ c._id }}" style="display:none">
+            <div class="start-combo-name">{{ c.name }}</div>
+            <div class="start-combo-dur">{{ c.duration }} phút</div>
+            <div class="start-combo-price">{{ '{:,.0f}'.format(c.price) }}đ</div>
+          </label>
           {% endfor %}
-        </select>
+        </div>
       </div>
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer start-modal-footer">
       <button class="btn btn-secondary" onclick="closeOverlay('start-overlay')">Hủy</button>
-      <button id="start-confirm-btn" class="btn btn-brand" onclick="startSession()">
-        <span class="btn-label" style="display:inline-flex;align-items:center;gap:6px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          Bắt đầu
-        </span>
+      <button id="start-confirm-btn" class="btn btn-brand" onclick="startSession()" style="min-width:130px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Bắt đầu
       </button>
     </div>
   </div>
@@ -121,55 +160,196 @@
 </div>
 
 
-<!-- ═══ Checkout Popup ════════════════════════════════════════════════════ -->
-<div class="overlay" id="sp-checkout-overlay" style="z-index:1100;">
-  <div class="modal">
+<!-- ═══ Apply Combo Overlay ══════════════════════════════════════════════ -->
+<div class="overlay" id="apply-combo-overlay" style="z-index:1100;">
+  <div class="modal" style="max-width:400px;">
     <div class="modal-header">
-      <h2 class="modal-title">Thanh toán — <span id="co-table-name"></span></h2>
-      <button class="modal-close" onclick="closeOverlay('sp-checkout-overlay')">
+      <div>
+        <h2 class="modal-title">Chuyển sang Combo</h2>
+        <p class="text-muted" style="font-size:12px;margin-top:2px;" id="apply-combo-table-label">—</p>
+      </div>
+      <button class="modal-close" onclick="closeOverlay('apply-combo-overlay')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body">
-      <div style="background:var(--secondary);border-radius:var(--r-lg);padding:14px;margin-bottom:14px;">
-        <div class="flex justify-between text-sm mb-2"><span class="text-muted">Tiền bàn</span><span class="font-semi" id="co-table-fee">0đ</span></div>
-        <div class="flex justify-between text-sm mb-2"><span class="text-muted">Dịch vụ</span><span class="font-semi" id="co-service-fee">0đ</span></div>
-        <div class="flex justify-between text-sm mb-2">
-          <span class="text-muted">Giảm giá (%)</span>
-          <input type="number" class="input" id="co-discount" value="0" min="0" max="100" style="width:64px;height:28px;text-align:right;padding:2px 8px;" oninput="coUpdateTotal()">
+      <!-- Pre-combo time info -->
+      <div class="apply-combo-info">
+        <div class="apply-combo-info-row">
+          <span>⏱ Đã chơi (giờ thường)</span>
+          <span id="apply-combo-elapsed" class="font-semi">—</span>
         </div>
-        <div style="height:1px;background:var(--border);margin:8px 0;"></div>
-        <div class="flex justify-between" style="font-size:16px;font-weight:700;"><span>Tổng</span><span id="co-total" style="color:var(--purple);">0đ</span></div>
+        <div class="apply-combo-info-row">
+          <span>Tiền giờ sẽ tính thêm</span>
+          <span id="apply-combo-hourly-fee" class="font-semi text-err">—</span>
+        </div>
+        <div class="apply-combo-info-note">Combo tính từ lúc xác nhận, giờ đã chơi tính riêng.</div>
       </div>
-      <div class="form-group mb-3">
-        <label class="form-label">Phương thức thanh toán</label>
-        <div class="filter-chips">
-          <label class="filter-chip active" id="co-cash-chip"><input type="radio" name="co-method" value="cash" checked style="display:none">Tiền mặt</label>
-          <label class="filter-chip" id="co-transfer-chip"><input type="radio" name="co-method" value="transfer" style="display:none">Chuyển khoản</label>
-          <label class="filter-chip" id="co-mixed-chip"><input type="radio" name="co-method" value="mixed" style="display:none">Hỗn hợp</label>
-          <label class="filter-chip" id="co-debt-chip"><input type="radio" name="co-method" value="debt" style="display:none">Ghi nợ</label>
+      <!-- Combo list -->
+      <div class="form-label" style="margin:14px 0 8px;">Chọn gói combo</div>
+      <div class="apply-combo-list" id="apply-combo-list">
+        {% for c in combos %}
+        <div class="apply-combo-card"
+             data-combo-id="{{ c._id }}"
+             data-combo-price="{{ c.price }}"
+             onclick="selectComboOption('{{ c._id }}', {{ c.price }}, '{{ c.name }}')">
+          <div class="apply-combo-card-left">
+            <div class="apply-combo-card-name">{{ c.name }}</div>
+            <div class="apply-combo-card-dur">{{ c.duration }} phút</div>
+          </div>
+          <div class="apply-combo-card-right">
+            <div class="apply-combo-card-price">{{ '{:,.0f}'.format(c.price) }}đ</div>
+            <div class="apply-combo-card-est" id="apply-combo-est-{{ c._id }}"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeOverlay('apply-combo-overlay')">Hủy</button>
+      <button class="btn btn-brand" id="apply-combo-confirm-btn" disabled onclick="confirmApplyCombo()">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Checkout Popup ════════════════════════════════════════════════════ -->
+<div class="overlay" id="sp-checkout-overlay" style="z-index:1100;">
+  <div class="modal co-modal">
+    <!-- Header -->
+    <div class="co-header">
+      <div class="co-header-left">
+        <div class="co-header-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><circle cx="6" cy="15" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg>
+        </div>
+        <div>
+          <div class="co-header-title">Thanh Toán</div>
+          <div class="co-header-sub">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span id="co-table-name"></span>
+          </div>
         </div>
       </div>
-      <div id="co-mixed-fields" style="display:none;flex-direction:column;gap:8px;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <label class="form-label" style="width:110px;margin:0;flex-shrink:0;">Tiền mặt (đ)</label>
+      <button class="modal-close" onclick="closeOverlay('sp-checkout-overlay')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body co-body">
+      <!-- Total hero -->
+      <div class="co-total-hero">
+        <div class="co-total-label">Tổng thanh toán</div>
+        <div class="co-total-amount" id="co-total">0đ</div>
+      </div>
+
+      <!-- Billing breakdown -->
+      <div class="co-section">
+        <div class="co-section-title">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Chi tiết
+        </div>
+        <div class="co-breakdown">
+          <div class="co-row">
+            <span id="co-table-fee-label">Tiền bàn</span>
+            <span id="co-table-fee" class="co-row-val">0đ</span>
+          </div>
+          <div id="co-precombo-row" class="co-row co-row-sub" style="display:none;">
+            <span>↳ Giờ trước combo</span><span id="co-precombo-fee" class="co-row-val">0đ</span>
+          </div>
+          <div id="co-combo-row" class="co-row co-row-sub" style="display:none;">
+            <span id="co-combo-label">↳ Combo</span><span id="co-combo-fee" class="co-row-val">0đ</span>
+          </div>
+          <div id="co-overtime-row" class="co-row co-row-sub co-row-overtime" style="display:none;">
+            <span id="co-overtime-label">↳ Tiền giờ sau combo</span><span id="co-overtime-fee" class="co-row-val">0đ</span>
+          </div>
+          <div class="co-row">
+            <span>Dịch vụ</span>
+            <span id="co-service-fee" class="co-row-val">0đ</span>
+          </div>
+          <div class="co-row co-discount-row">
+            <span class="co-discount-label">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+              Giảm giá
+            </span>
+            <div class="co-discount-wrap">
+              <div class="co-disc-mode-toggle">
+                <button type="button" class="co-disc-mode-btn active" id="co-disc-vnd" onclick="coSetDiscMode('vnd')">đ</button>
+                <button type="button" class="co-disc-mode-btn" id="co-disc-pct" onclick="coSetDiscMode('pct')">%</button>
+              </div>
+              <input type="number" class="input co-discount-input" id="co-discount" value="0" min="0" oninput="coUpdateTotal()">
+              <span class="co-discount-pct" id="co-discount-suffix">đ</span>
+            </div>
+          </div>
+          <div class="co-discount-reason-row" id="co-discount-reason-row" style="display:none;">
+            <input class="input" id="co-discount-reason" placeholder="Lý do giảm giá..." style="font-size:12px;height:30px;margin-top:4px;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment method -->
+      <div class="co-section">
+        <div class="co-section-title">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+          Phương thức thanh toán
+        </div>
+        <div class="co-pay-grid">
+          <div class="co-pay-chip active" id="co-cash-chip" onclick="coSelectMethod('cash')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+            Tiền mặt
+          </div>
+          <div class="co-pay-chip" id="co-transfer-chip" onclick="coSelectMethod('transfer')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><line x1="7" y1="15" x2="17" y2="15"/><polyline points="12 10 17 15 12 20"/></svg>
+            Chuyển khoản
+          </div>
+          <div class="co-pay-chip" id="co-mixed-chip" onclick="coSelectMethod('mixed')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="21" y1="18" x2="3" y2="18"/></svg>
+            Hỗn hợp
+          </div>
+          <div class="co-pay-chip" id="co-debt-chip" onclick="coSelectMethod('debt')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Ghi nợ
+          </div>
+        </div>
+        <input type="radio" name="co-method" value="cash" checked id="co-method-cash" style="display:none">
+        <input type="radio" name="co-method" value="transfer" id="co-method-transfer" style="display:none">
+        <input type="radio" name="co-method" value="mixed" id="co-method-mixed" style="display:none">
+        <input type="radio" name="co-method" value="debt" id="co-method-debt" style="display:none">
+      </div>
+
+      <!-- Mixed fields -->
+      <div id="co-mixed-fields" style="display:none;flex-direction:column;gap:8px;margin:0 0 4px;">
+        <div class="co-mixed-row">
+          <label class="form-label" style="width:120px;margin:0;flex-shrink:0;">Tiền mặt (đ)</label>
           <input class="input" type="number" id="co-cash-amount" placeholder="0" min="0" oninput="coMixedCalc('cash')" style="flex:1;">
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <label class="form-label" style="width:110px;margin:0;flex-shrink:0;">Chuyển khoản (đ)</label>
+        <div class="co-mixed-row">
+          <label class="form-label" style="width:120px;margin:0;flex-shrink:0;">Chuyển khoản (đ)</label>
           <input class="input" type="number" id="co-transfer-amount" placeholder="0" min="0" oninput="coMixedCalc('transfer')" style="flex:1;">
         </div>
       </div>
-      <div id="co-debt-fields" style="display:none;flex-direction:column;gap:10px;margin-bottom:10px;">
-        <div class="form-group"><label class="form-label">Tên khách hàng</label><input class="input" id="co-debt-name" placeholder="Nguyễn Văn A"></div>
-        <div class="form-group"><label class="form-label">Số điện thoại</label><input class="input" id="co-debt-phone" placeholder="0909..."></div>
-        <div class="form-group"><label class="form-label">Ghi chú khoản nợ</label><input class="input" id="co-debt-note" placeholder="VD: hẹn trả cuối tuần, khách quen..."></div>
+
+      <!-- Debt fields -->
+      <div id="co-debt-fields" style="display:none;flex-direction:column;gap:8px;margin:0 0 4px;">
+        <div class="form-group" style="margin:0;"><label class="form-label">Tên khách hàng</label><input class="input" id="co-debt-name" placeholder="Nguyễn Văn A"></div>
+        <div class="form-group" style="margin:0;"><label class="form-label">Số điện thoại</label><input class="input" id="co-debt-phone" placeholder="0909..."></div>
+        <div class="form-group" style="margin:0;"><label class="form-label">Ghi chú khoản nợ</label><input class="input" id="co-debt-note" placeholder="VD: hẹn trả cuối tuần..."></div>
       </div>
-      <div class="form-group"><label class="form-label">Ghi chú</label><input class="input" id="co-note" placeholder="Không có ghi chú"></div>
+
+      <!-- Note -->
+      <div class="co-section co-note-section">
+        <div class="co-section-title">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Ghi chú
+        </div>
+        <input class="input" id="co-note" placeholder="Không có ghi chú" style="margin-top:6px;">
+      </div>
     </div>
-    <div class="modal-footer">
+
+    <div class="modal-footer co-footer">
       <button class="btn btn-secondary" onclick="closeOverlay('sp-checkout-overlay')">Hủy</button>
-      <button class="btn btn-brand" onclick="coConfirm()">Xác nhận kết thúc</button>
+      <button class="btn btn-brand co-confirm-btn" onclick="coConfirm()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Xác nhận kết thúc
+      </button>
     </div>
   </div>
 </div>

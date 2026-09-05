@@ -1,8 +1,44 @@
 let sessionOrders = [];
 let serviceFee = 0;
 
+// Tracks extra paused time accumulated during this page session (after page load)
+let _localPausedAtMs = SESSION_PAUSED_AT ? new Date(SESSION_PAUSED_AT).getTime() : 0;
+let _localExtraPausedSecs = 0;
+
+// Start time is rendered as UTC ISO — format it in the browser's local zone
+(function showStartTime() {
+  const el = document.getElementById('start-time-display');
+  if (el && el.dataset.start) {
+    el.textContent = new Date(el.dataset.start).toLocaleString('vi-VN');
+  }
+})();
+
 function getElapsedSeconds() {
-  return Math.floor((Date.now() - new Date(SESSION_START).getTime()) / 1000);
+  const start = new Date(SESSION_START).getTime();
+  const totalPausedSecs = SESSION_PAUSED_SECS + _localExtraPausedSecs;
+  const refMs = IS_PAUSED ? (_localPausedAtMs || Date.now()) : Date.now();
+  return Math.max(0, Math.floor((refMs - start) / 1000) - totalPausedSecs);
+}
+
+async function togglePause() {
+  const btn = document.getElementById('pause-btn');
+  if (btn) btn.disabled = true;
+  const action = IS_PAUSED ? 'resume' : 'pause';
+  const res = await POST(`/api/session/${SESSION_ID}/${action}`, {});
+  if (res.ok) {
+    if (!IS_PAUSED) {
+      _localPausedAtMs = Date.now();
+      IS_PAUSED = true;
+    } else {
+      _localExtraPausedSecs += Math.floor((Date.now() - _localPausedAtMs) / 1000);
+      _localPausedAtMs = 0;
+      IS_PAUSED = false;
+    }
+    if (btn) btn.textContent = IS_PAUSED ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+  } else {
+    Toast.err(res.error || 'Lỗi');
+  }
+  if (btn) btn.disabled = false;
 }
 
 function getTableFee() {
